@@ -52,7 +52,7 @@
   <div class="card">
     <div class="grid">
       <div><label>SKU หลัก *</label><input id="sku" placeholder="SIC-BLEACH-01" /></div>
-      <div><label>ISBN / บาร์โค้ด</label><input id="isbn" placeholder="978..." /></div>
+      <div><label>ISBN / บาร์โค้ด</label><div style="display:flex;gap:6px"><input id="isbn" placeholder="978..." /><button type="button" class="sec mini" onclick="startBarcodeScan()">สแกน</button></div></div>
       <div><label>ชื่อเรื่อง *</label><input id="title" placeholder="บลีช เทพมรณะ" /></div>
       <div><label>เล่ม / ช่วงเล่ม</label><input id="vol" placeholder="เล่ม 1 หรือ 1-20" /></div>
       <div>
@@ -91,9 +91,42 @@
 
   <div id="list"></div>
 
+  <div class="card" id="scannerPanel" style="display:none">
+    <b>สแกน ISBN / บาร์โค้ด</b>
+    <div id="barcodeReader" style="width:100%;margin-top:10px"></div>
+    <div class="row"><button type="button" class="sec" onclick="stopBarcodeScan()">ปิดกล้อง</button></div>
+    <div class="msg" id="scanMsg"></div>
+  </div>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
 const DB_NAME = 'mangasuphan_v1', STORE = 'products';
-let db, editId = null;
+let db, editId = null, barcodeScanner = null;
+
+async function startBarcodeScan() {
+  const panel = document.getElementById('scannerPanel');
+  const msg = document.getElementById('scanMsg');
+  panel.style.display = 'block';
+  msg.textContent = 'กำลังขออนุญาตเปิดกล้อง…';
+  panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if (!window.Html5Qrcode) { msg.textContent = 'โหลดตัวสแกนไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่'; return; }
+  try {
+    barcodeScanner = new Html5Qrcode('barcodeReader');
+    await barcodeScanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 280, height: 140 }, formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8, Html5QrcodeSupportedFormats.CODE_128, Html5QrcodeSupportedFormats.UPC_A, Html5QrcodeSupportedFormats.UPC_E] }, async decoded => {
+      const code = String(decoded).replace(/[^0-9]/g, '');
+      if (!code || code.length < 8 || code.length > 14) { msg.textContent = 'บาร์โค้ดไม่ถูกต้อง ลองสแกนใหม่'; return; }
+      document.getElementById('isbn').value = code;
+      msg.textContent = 'อ่านรหัสสำเร็จ: ' + code;
+      await stopBarcodeScan();
+    }, () => {});
+    msg.textContent = 'เล็งกล้องไปที่บาร์โค้ดบนปกหนังสือ';
+  } catch (err) { msg.textContent = 'เปิดกล้องไม่ได้ กรุณาอนุญาตสิทธิ์กล้องในเบราว์เซอร์ หรือกรอกรหัสเอง'; }
+}
+
+async function stopBarcodeScan() {
+  if (barcodeScanner) { try { await barcodeScanner.stop(); } catch(e) {} try { barcodeScanner.clear(); } catch(e) {} barcodeScanner = null; }
+  document.getElementById('scannerPanel').style.display = 'none';
+}
 
 function openDb() {
   return new Promise((res, rej) => {
