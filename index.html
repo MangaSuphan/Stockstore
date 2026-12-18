@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MangaSuphan Stock — มือหนึ่ง</title>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --line:#334155; --txt:#f8fafc; --mut:#94a3b8; --acc:#22c55e; --warn:#f59e0b; --err:#ef4444; }
+    * { box-sizing:border-box; font-family:system-ui,-apple-system,"Noto Sans Thai",sans-serif; }
+    body { margin:0; background:var(--bg); color:var(--txt); padding:12px; }
+    h1 { margin:0 0 4px; font-size:20px; }
+    .sub { color:var(--mut); font-size:12px; margin-bottom:12px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:12px; }
+    .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    @media (min-width:720px) { .grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+    label { display:block; font-size:11px; color:var(--mut); margin-bottom:3px; }
+    input,select { width:100%; padding:8px 10px; border-radius:8px; border:1px solid var(--line); background:#0b1220; color:var(--txt); font-size:14px; }
+    .checks { display:flex; gap:12px; flex-wrap:wrap; margin-top:8px; font-size:13px; }
+    .checks label { display:flex; align-items:center; gap:5px; color:var(--txt); margin:0; }
+    .checks input { width:auto; }
+    .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+    button { border:0; border-radius:8px; padding:9px 12px; font-weight:600; cursor:pointer; font-size:13px; color:#06110a; background:var(--acc); }
+    button.sec { background:#334155; color:var(--txt); }
+    button.warn { background:var(--warn); color:#111827; }
+    button.del { background:var(--err); color:#fff; padding:6px 9px; }
+    button.mini { padding:5px 9px; font-size:12px; }
+    .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px; }
+    .stat { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px; text-align:center; }
+    .stat b { display:block; font-size:18px; }
+    .stat span { font-size:11px; color:var(--mut); }
+    .item { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:8px; }
+    .top { display:flex; justify-content:space-between; gap:8px; align-items:flex-start; }
+    .title { font-weight:700; font-size:15px; }
+    .meta { color:var(--mut); font-size:12px; margin-top:3px; }
+    .tags { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+    .tag { font-size:11px; padding:2px 7px; border-radius:999px; background:#0b1220; border:1px solid var(--line); color:#cbd5e1; }
+    .qtybox { display:flex; align-items:center; gap:6px; margin-top:10px; flex-wrap:wrap; }
+    .qty { min-width:34px; text-align:center; font-weight:700; font-size:15px; }
+    .msg { font-size:12px; color:#86efac; margin-top:8px; min-height:16px; }
+  </style>
+</head>
+<body>
+  <h1>MangaSuphan Stock (มือหนึ่ง)</h1>
+  <div class="sub" id="backupInfo">เก็บในเครื่อง (IndexedDB) • เตรียม SKU สำหรับ Shopee / Lazada / TikTok</div>
+
+  <div class="stats">
+    <div class="stat"><b id="sItems">0</b><span>รายการ</span></div>
+    <div class="stat"><b id="sQty">0</b><span>เล่ม/ชุดรวม</span></div>
+    <div class="stat"><b id="sVal">0</b><span>มูลค่าขาย (฿)</span></div>
+  </div>
+
+  <div class="card">
+    <div class="grid">
+      <div><label>SKU หลัก *</label><input id="sku" placeholder="SIC-BLEACH-01" /></div>
+      <div><label>ISBN / บาร์โค้ด</label><input id="isbn" placeholder="978..." /></div>
+      <div><label>ชื่อเรื่อง *</label><input id="title" placeholder="บลีช เทพมรณะ" /></div>
+      <div><label>เล่ม / ช่วงเล่ม</label><input id="vol" placeholder="เล่ม 1 หรือ 1-20" /></div>
+      <div>
+        <label>รูปแบบ</label>
+        <select id="mode"><option value="แยกเล่ม">แยกเล่ม</option><option value="ยกชุด">ยกชุด</option></select>
+      </div>
+      <div><label>สำนักพิมพ์</label><input id="pub" placeholder="Siam Inter / Luckpim / Phoenix" /></div>
+      <div><label>พิกัดชั้นวาง</label><input id="loc" placeholder="A-1" /></div>
+      <div><label>จำนวนคงเหลือ</label><input id="qty" type="number" min="0" value="1" /></div>
+      <div><label>ราคาปก (฿)</label><input id="cover" type="number" min="0" value="0" /></div>
+      <div><label>ราคาขาย (฿)</label><input id="price" type="number" min="0" value="0" /></div>
+      <div><label>น้ำหนัก (กรัม)</label><input id="weight" type="number" min="0" value="180" /></div>
+      <div><label>SKU Shopee / Lazada / TikTok</label><input id="mktSku" placeholder="SHP-01 / LZD-01 / TT-01" /></div>
+    </div>
+    <div class="checks">
+      <label><input type="checkbox" id="chShopee" /> ลง Shopee แล้ว</label>
+      <label><input type="checkbox" id="chLazada" /> ลง Lazada แล้ว</label>
+      <label><input type="checkbox" id="chTiktok" /> ลง TikTok แล้ว</label>
+    </div>
+    <div class="row">
+      <button id="saveBtn" onclick="saveItem()">บันทึกรายการ</button>
+      <button class="sec" onclick="resetForm()">ล้างฟอร์ม</button>
+    </div>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="card">
+    <input id="q" placeholder="ค้นหา ชื่อเรื่อง / SKU / สำนักพิมพ์ / ชั้นวาง..." oninput="render()" />
+    <div class="row">
+      <button class="warn mini" onclick="exportJson()">Backup JSON (ลง Drive)</button>
+      <button class="sec mini" onclick="document.getElementById('fileJson').click()">Restore JSON</button>
+      <button class="sec mini" onclick="exportCsv()">Export CSV (อีคอมเมิร์ซ)</button>
+      <input id="fileJson" type="file" accept=".json" style="display:none" onchange="importJson(event)" />
+    </div>
+  </div>
+
+  <div id="list"></div>
+
+<script>
+const DB_NAME = 'mangasuphan_v1', STORE = 'products';
+let db, editId = null;
+
+function openDb() {
+  return new Promise((res, rej) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = e => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, { keyPath: 'id' });
+    };
+    req.onsuccess = e => { db = e.target.result; res(db); };
+    req.onerror = e => rej(e.target.error);
+  });
+}
+
+function getAll() {
+  return new Promise((res, rej) => {
+    const tx = db.transaction(STORE, 'readonly').objectStore(STORE).getAll();
+    tx.onsuccess = () => res(tx.result.filter(x => !x.deleted));
+    tx.onerror = e => rej(e.target.error);
+  });
+}
+
+function putItem(item) {
+  return new Promise((res, rej) => {
+    const tx = db.transaction(STORE, 'readwrite').objectStore(STORE).put(item);
+    tx.onsuccess = () => res();
+    tx.onerror = e => rej(e.target.error);
+  });
+}
+
+function val(id) { return document.getElementById(id).value.trim(); }
+function num(id) { return Number(document.getElementById(id).value || 0); }
+
+async function saveItem() {
+  const sku = val('sku'), title = val('title');
+  if (!sku || !title) { showMsg('กรอก SKU หลัก และ ชื่อเรื่อง ก่อนครับ'); return; }
+  const now = new Date().toISOString();
+  const item = {
+    id: editId || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()),
+    sku, isbn: val('isbn'), title, vol: val('vol'), mode: val('mode'),
+    pub: val('pub'), loc: val('loc'), qty: Math.max(0, Math.floor(num('qty'))),
+    cover: num('cover'), price: num('price'), weight: num('weight'),
+    mktSku: val('mktSku'),
+    shopee: document.getElementById('chShopee').checked,
+    lazada: document.getElementById('chLazada').checked,
+    tiktok: document.getElementById('chTiktok').checked,
+    updatedAt: now, deleted: false
+  };
+  await putItem(item);
+  resetForm();
+  showMsg('บันทึกเรียบร้อย');
+  render();
+}
+
+function resetForm() {
+  editId = null;
+  ['sku','isbn','title','vol','pub','loc','mktSku'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('qty').value = 1;
+  document.getElementById('cover').value = 0;
+  document.getElementById('price').value = 0;
+  document.getElementById('weight').value = 180;
+  ['chShopee','chLazada','chTiktok'].forEach(id => document.getElementById(id).checked = false);
+  document.getElementById('saveBtn').textContent = 'บันทึกรายการ';
+}
+
+async function editItem(id) {
+  const all = await getAll();
+  const x = all.find(i => i.id === id);
+  if (!x) return;
+  editId = x.id;
+  sku.value = x.sku; isbn.value = x.isbn || ''; title.value = x.title; vol.value = x.vol || '';
+  mode.value = x.mode || 'แยกเล่ม'; pub.value = x.pub || ''; loc.value = x.loc || '';
+  qty.value = x.qty; cover.value = x.cover || 0; price.value = x.price || 0; weight.value = x.weight || 0;
+  mktSku.value = x.mktSku || '';
+  chShopee.checked = !!x.shopee; chLazada.checked = !!x.lazada; chTiktok.checked = !!x.tiktok;
+  saveBtn.textContent = 'อัปเดตรายการ';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+async function changeQty(id, delta) {
+  const all = await getAll();
+  const x = all.find(i => i.id === id);
+  if (!x) return;
+  x.qty = Math.max(0, Number(x.qty || 0) + delta);
+  x.updatedAt = new Date().toISOString();
+  await putItem(x);
+  render();
+}
+
+async function removeItem(id) {
+  const all = await getAll();
+  const x = all.find(i => i.id === id);
+  if (!x) return;
+  x.deleted = true;
+  x.updatedAt = new Date().toISOString();
+  await putItem(x);
+  render();
+}
+
+function esc(s) { return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+async function render() {
+  const q = val('q').toLowerCase();
+  const all = await getAll();
+  const list = all.filter(x => !q || [x.sku,x.title,x.pub,x.loc,x.mktSku,x.isbn].some(v => String(v||'').toLowerCase().includes(q)));
+
+  sItems.textContent = all.length;
+  sQty.textContent = all.reduce((a,b) => a + Number(b.qty||0), 0);
+  sVal.textContent = all.reduce((a,b) => a + Number(b.qty||0)*Number(b.price||0), 0).toLocaleString();
+
+  listEl.innerHTML = list.map(x => `
+    <div class="item">
+      <div class="top">
+        <div>
+          <div class="title">${esc(x.title)} ${x.vol ? '• ' + esc(x.vol) : ''}</div>
+          <div class="meta">SKU: ${esc(x.sku)} | ${esc(x.pub || '-')} | ชั้น: ${esc(x.loc || '-')} | ขาย: ฿${Number(x.price||0).toLocaleString()}</div>
+        </div>
+        <button class="del" onclick="removeItem('${x.id}')">ลบ</button>
+      </div>
+      <div class="tags">
+        <span class="tag">${esc(x.mode)}</span>
+        <span class="tag">${x.weight || 0}g</span>
+        ${x.mktSku ? `<span class="tag">MKT: ${esc(x.mktSku)}</span>` : ''}
+        <span class="tag">Shopee: ${x.shopee ? '✓' : '×'}</span>
+        <span class="tag">Lazada: ${x.lazada ? '✓' : '×'}</span>
+        <span class="tag">TikTok: ${x.tiktok ? '✓' : '×'}</span>
+      </div>
+      <div class="qtybox">
+        <button class="sec mini" onclick="changeQty('${x.id}', -1)">-1</button>
+        <span class="qty">${x.qty}</span>
+        <button class="mini" onclick="changeQty('${x.id}', 1)">+1</button>
+        <button class="sec mini" onclick="editItem('${x.id}')">แก้ไข</button>
+      </div>
+    </div>
+  `).join('') || '<div class="card">ยังไม่มีรายการสินค้า</div>';
+}
+
+const listEl = document.getElementById('list');
+
+async function exportJson() {
+  const data = await getAll();
+  const now = new Date().toISOString();
+  localStorage.setItem('lastBackup', now);
+  updateBackupLabel();
+  downloadFile(JSON.stringify({ exportedAt: now, items: data }, null, 2), `mangasuphan-backup-${now.slice(0,10)}.json`, 'application/json');
+  showMsg('ดาวน์โหลดไฟล์ Backup JSON แล้ว นำไปเก็บใน Google Drive ได้เลย');
+}
+
+async function importJson(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const parsed = JSON.parse(await file.text());
+  const items = Array.isArray(parsed) ? parsed : (parsed.items || []);
+  for (const it of items) if (it && it.id) await putItem(it);
+  showMsg(`นำเข้าข้อมูล ${items.length} รายการแล้ว`);
+  render();
+}
+
+async function exportCsv() {
+  const items = await getAll();
+  const headers = ['sku','mktSku','isbn','title','vol','mode','pub','loc','qty','cover','price','weight','shopee','lazada','tiktok','updatedAt'];
+  const rows = [headers.join(',')];
+  for (const x of items) {
+    rows.push(headers.map(h => `"${String(x[h] ?? '').replace(/"/g,'""')}"`).join(','));
+  }
+  downloadFile('\uFEFF' + rows.join('\n'), `mangasuphan-ecommerce-${new Date().toISOString().slice(0,10)}.csv`, 'text/csv;charset=utf-8;');
+  showMsg('Export CSV สำเร็จ');
+}
+
+function downloadFile(content, name, type) {
+  const blob = new Blob([content], { type });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+}
+
+function showMsg(t) { document.getElementById('msg').textContent = t; }
+function updateBackupLabel() {
+  const last = localStorage.getItem('lastBackup');
+  document.getElementById('backupInfo').textContent = last
+    ? `Backup ล่าสุด: ${new Date(last).toLocaleString('th-TH')}`
+    : 'ยังไม่เคย Backup • กด Backup JSON เพื่อเก็บลง Google Drive';
+}
+
+(async () => { await openDb(); updateBackupLabel(); render(); })();
+</script>
+</body>
+</html>
