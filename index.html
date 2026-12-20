@@ -51,7 +51,7 @@
   <div class="sub" id="backupInfo">เก็บในเครื่อง (IndexedDB) • เตรียม SKU สำหรับ Shopee / Lazada / TikTok</div>
 
 
-  <div class="card" id="cloudCard"><b>Cloud Sync (D1)</b><div class="sub">ใส่ API_TOKEN จาก Cloudflare เพื่อซิงก์กับฐานข้อมูลออนไลน์ อย่าเผยแพร่ Token</div><label>Worker URL</label><input id="workerUrl" placeholder="https://stockstore.ชื่อบัญชี.workers.dev" oninput="localStorage.setItem('stockstore_worker_url',this.value.trim())" /><label style="margin-top:8px">API Token</label><input id="apiToken" type="password" autocomplete="off" placeholder="API_TOKEN จาก Cloudflare" /><div class="row"><button onclick="cloudSync()">เชื่อมต่อและซิงก์</button><button class="sec" onclick="forgetCloudToken()">ล้าง Token จากหน้านี้</button></div><div class="msg" id="cloudMsg">ยังไม่เชื่อม Cloud</div></div>
+  <div class="card" id="cloudCard"><b>Cloud Sync (D1)</b><div class="sub">ใส่ API_TOKEN จาก Cloudflare เพื่อซิงก์กับฐานข้อมูลออนไลน์ อย่าเผยแพร่ Token</div><label>Worker URL</label><input id="workerUrl" placeholder="https://stockstore.ชื่อบัญชี.workers.dev" oninput="localStorage.setItem('stockstore_worker_url',this.value.trim())" /><label style="margin-top:8px">API Token</label><input id="apiToken" type="password" autocomplete="off" placeholder="API_TOKEN จาก Cloudflare" /><div class="row"><button type="button" onclick="cloudSync()">เชื่อมต่อและซิงก์</button><button class="sec" onclick="forgetCloudToken()">ล้าง Token จากหน้านี้</button></div><div class="msg" id="cloudMsg">ยังไม่เชื่อม Cloud</div></div>
 
   <div class="stats">
     <div class="stat"><b id="sItems">0</b><span>รายการ</span></div>
@@ -376,6 +376,9 @@ function updateBackupLabel() {
 async function syncIfConfigured(){const u=document.getElementById('workerUrl').value.trim()||localStorage.getItem('stockstore_worker_url')||'';const t=document.getElementById('apiToken').value.trim()||sessionStorage.getItem('stockstore_api_token')||'';if(u&&t){document.getElementById('workerUrl').value=u;document.getElementById('apiToken').value=t;await cloudSync();}}
 function forgetCloudToken(){sessionStorage.removeItem('stockstore_api_token');document.getElementById('apiToken').value='';document.getElementById('cloudMsg').textContent='ล้าง Token แล้ว';}
 async function cloudSync(){
+  const status=document.getElementById('cloudMsg');
+  status.textContent='ปุ่มทำงานแล้ว กำลังเริ่มเชื่อมต่อ…';
+  try {
   const base=document.getElementById('workerUrl').value.trim().replace(/\/+$/,'');
   const token=document.getElementById('apiToken').value.trim()||sessionStorage.getItem('stockstore_api_token')||'';
   const status=document.getElementById('cloudMsg');
@@ -418,6 +421,7 @@ async function cloudSync(){
     status.textContent='ซิงก์สำเร็จ: Cloud '+payload.items.length+' รายการ | ดึงเข้าเครื่อง '+imported+' | อัปเดต '+updatedLocal+' | ส่งขึ้น Cloud '+uploaded;
   }catch(e){status.textContent='เชื่อม/ซิงก์ไม่สำเร็จ: '+(e.message||e);}
   finally{if(button){button.disabled=false;button.textContent='เชื่อมต่อและซิงก์';}}
+  } catch(e) { status.textContent='เกิด JavaScript Error: '+(e.message||e); console.error(e); }
 }
 
 (async () => { await openDb(); updateBackupLabel(); const savedUrl=localStorage.getItem('stockstore_worker_url'); if(savedUrl)document.getElementById('workerUrl').value=savedUrl; await render(); await syncIfConfigured(); })();
