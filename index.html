@@ -317,18 +317,26 @@ function updateBackupLabel() {
 
 function forgetCloudToken(){sessionStorage.removeItem('stockstore_api_token');document.getElementById('apiToken').value='';document.getElementById('cloudMsg').textContent='ล้าง Token แล้ว';}
 async function cloudSync(){
-  const base=document.getElementById('workerUrl').value.trim().replace(/\\/+$/,'');
+  const base=document.getElementById('workerUrl').value.trim().replace(/\/+$/,'');
   const token=document.getElementById('apiToken').value.trim()||sessionStorage.getItem('stockstore_api_token')||'';
   const status=document.getElementById('cloudMsg');
-  if(!base||!token){status.textContent='กรอก Worker URL และ API Token ก่อน';return;}
+  const button=document.querySelector('#cloudCard button[onclick="cloudSync()"]');
+  if(!base||!token){status.textContent='กรอก Worker URL และ API Token ให้ครบ';return;}
+  if(!/^https:\/\//i.test(base)){status.textContent='Worker URL ต้องขึ้นต้นด้วย https://';return;}
   sessionStorage.setItem('stockstore_api_token',token);
   const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};
+  if(button){button.disabled=true;button.textContent='กำลังเชื่อม…';}
   try{
-    status.textContent='กำลังอ่าน Cloud…';
-    const response=await fetch(base+'/items',{headers});
-    if(!response.ok)throw new Error('Cloud API ตอบ '+response.status+' ตรวจ URL/Token');
-    const payload=await response.json();
-    if(!Array.isArray(payload.items))throw new Error('รูปแบบข้อมูลจาก Cloud ไม่ถูกต้อง');
+    status.textContent='กำลังตรวจ Worker…';
+    const health=await fetch(base+'/health',{cache:'no-store'});
+    if(!health.ok)throw new Error('Health endpoint ตอบ HTTP '+health.status);
+    const healthData=await health.json();
+    if(!healthData.ok)throw new Error('Worker health ไม่ผ่าน');
+    status.textContent='Worker ตอบแล้ว กำลังอ่าน D1…';
+    const response=await fetch(base+'/items',{headers,cache:'no-store'});
+    const payload=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error('อ่าน D1 ไม่ได้ HTTP '+response.status+' — '+(payload.error||'ตรวจ API_TOKEN และ DB binding'));
+    if(!Array.isArray(payload.items))throw new Error('API /items ส่งข้อมูลไม่ใช่รายการ items');
     const txGet=()=>new Promise((res,rej)=>{const tx=db.transaction(STORE,'readonly').objectStore(STORE).getAll();tx.onsuccess=()=>res(tx.result);tx.onerror=()=>rej(tx.error);});
     const localItems=await txGet();
     const byId=new Map(localItems.map(x=>[String(x.id),x]));
@@ -343,12 +351,14 @@ async function cloudSync(){
     let uploaded=0;
     for(const item of merged){
       const out=await fetch(base+'/items',{method:'POST',headers,body:JSON.stringify(item)});
-      if(!out.ok)throw new Error('ส่งรายการ '+(item.sku||item.id)+' ไม่สำเร็จ: '+out.status);
+      const result=await out.json().catch(()=>({}));
+      if(!out.ok)throw new Error('ส่ง '+(item.sku||item.id)+' ไม่สำเร็จ HTTP '+out.status+' — '+(result.error||'ตรวจ Worker/D1'));
       uploaded++;
     }
     await render();
-    status.textContent='ซิงก์เสร็จ: ดึงจาก Cloud '+payload.items.length+' / เพิ่มในเครื่อง '+imported+' / อัปเดตในเครื่อง '+updatedLocal+' / ส่งขึ้น Cloud '+uploaded;
-  }catch(e){status.textContent='ซิงก์ไม่สำเร็จ: '+e.message;}
+    status.textContent='ซิงก์สำเร็จ: Cloud '+payload.items.length+' รายการ | ดึงเข้าเครื่อง '+imported+' | อัปเดต '+updatedLocal+' | ส่งขึ้น Cloud '+uploaded;
+  }catch(e){status.textContent='เชื่อม/ซิงก์ไม่สำเร็จ: '+(e.message||e);}
+  finally{if(button){button.disabled=false;button.textContent='เชื่อมต่อและซิงก์';}}
 }
 
 (async () => { await openDb(); updateBackupLabel(); render(); })();
