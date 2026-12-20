@@ -44,6 +44,10 @@
     .qtybox { display:flex; align-items:center; gap:6px; margin-top:10px; flex-wrap:wrap; }
     .qty { min-width:34px; text-align:center; font-weight:700; font-size:15px; }
     .msg { font-size:12px; color:#86efac; margin-top:8px; min-height:16px; }
+    .drive-actions { display:flex; flex-direction:column; gap:10px; margin-top:12px; }
+    .drive-actions button { width:100%; min-height:46px; white-space:normal; }
+    button.drive-backup { background:#22c55e; color:#052e16; font-size:15px; border:2px solid #86efac; }
+    button.drive-restore { background:#f59e0b; color:#451a03; font-size:14px; border:2px solid #fcd34d; }
   </style>
 </head>
 <body>
@@ -91,15 +95,15 @@
 
   <div class="card">
     <input id="q" placeholder="ค้นหา ชื่อเรื่อง / SKU / สำนักพิมพ์ / ชั้นวาง..." oninput="render()" />
-    <div class="row">
-      <button id="driveBackupBtn" type="button" class="warn mini" onclick="event.preventDefault();event.stopPropagation();googleDriveBackup()">สำรองขึ้น Google Drive</button>
-      <button class="sec mini" onclick="googleDriveRestore()">Restore Google Drive</button>
+    <div class="drive-actions">
+      <button id="driveBackupBtn" type="button" class="drive-backup" onclick="googleDriveBackup()">⬆ สำรองข้อมูลขึ้น Google Drive</button>
+      <button id="driveRestoreBtn" type="button" class="drive-restore" onclick="googleDriveRestore()">กู้คืนข้อมูลจาก Google Drive (Restore)</button>
       <button class="sec mini" type="button" onclick="exportJson()">ดาวน์โหลด Backup JSON ลงมือถือ</button>
-      <button class="sec mini" onclick="document.getElementById('fileJson').click()">Restore JSON</button>
-      <button class="sec mini" onclick="exportCsv()">Export CSV (อีคอมเมิร์ซ)</button>
+      <button class="sec mini" type="button" onclick="document.getElementById('fileJson').click()">Restore JSON จากไฟล์</button>
+      <button class="sec mini" type="button" onclick="exportCsv()">Export CSV (อีคอมเมิร์ซ)</button>
       <input id="fileJson" type="file" accept=".json" style="display:none" onchange="importJson(event)" />
     </div>
-    <div class="msg" id="driveMsg" role="status" aria-live="polite">กด Backup Google Drive เพื่อสำรองข้อมูลรายการสินค้า</div>
+    <div class="msg" id="driveMsg" role="status" aria-live="polite">ปุ่มสีเขียว = สำรองขึ้น Drive • ปุ่มสีส้ม = กู้คืนจาก Drive</div>
   </div>
 
   <div id="list"></div>
