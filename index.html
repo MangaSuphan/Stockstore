@@ -181,6 +181,7 @@ function num(id) { return Number(document.getElementById(id).value || 0); }
 async function previewCoverPhoto(event) {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
+  coverPhotoKey = '';
   if (!file.type.startsWith('image/')) { showMsg('เลือกไฟล์รูปเท่านั้น'); return; }
   showMsg('กำลังย่อและบีบอัดรูป…');
   const objectUrl = URL.createObjectURL(file);
