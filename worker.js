@@ -19,6 +19,35 @@ export default {
    const url=new URL(request.url);
    if (url.pathname==="/health") return json({ok:true,service:"Stockstore D1 API"});
    if (!env.API_TOKEN || request.headers.get("Authorization") !== "Bearer "+env.API_TOKEN) return json({error:"Unauthorized"},401);
+   if (!env.BOOK_IMAGES) return json({error:"R2 binding BOOK_IMAGES missing"},500);
+   if (request.method==="POST" && url.pathname==="/images") {
+     const type=(request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+     if (!["image/jpeg","image/png","image/webp"].includes(type)) return json({error:"Only JPEG, PNG or WebP images allowed"},415);
+     const body=await request.arrayBuffer();
+     if (!body.byteLength || body.byteLength>5*1024*1024) return json({error:"Image must be between 1 byte and 5 MB"},413);
+     const ext=type==="image/png"?"png":type==="image/webp"?"webp":"jpg";
+     const key="covers/"+crypto.randomUUID()+"."+ext;
+     await env.BOOK_IMAGES.put(key,body,{httpMetadata:{contentType:type,cacheControl:"private, max-age=3600"}});
+     return json({ok:true,key,size:body.byteLength});
+   }
+   if (request.method==="GET" && url.pathname.startsWith("/images/")) {
+     const key=decodeURIComponent(url.pathname.slice(8));
+     if (!key || key.includes("..")) return json({error:"Invalid image key"},400);
+     const object=await env.BOOK_IMAGES.get(key);
+     if (!object) return json({error:"Image not found"},404);
+     const headers=new Headers();
+     object.writeHttpMetadata(headers);
+     headers.set("etag",object.httpEtag);
+     headers.set("cache-control","private, max-age=3600");
+     headers.set("access-control-allow-origin","*");
+     return new Response(object.body,{headers});
+   }
+   if (request.method==="DELETE" && url.pathname.startsWith("/images/")) {
+     const key=decodeURIComponent(url.pathname.slice(8));
+     if (!key || key.includes("..")) return json({error:"Invalid image key"},400);
+     await env.BOOK_IMAGES.delete(key);
+     return json({ok:true});
+   }
    try {
      if (request.method==="GET" && url.pathname==="/items") {
        const {results}=await env.DB.prepare("SELECT data FROM products ORDER BY updated_at DESC").all();
