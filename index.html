@@ -363,7 +363,7 @@ function requestGoogleDriveToken(){
       callback:response=>{if(response&&response.access_token)resolve(response.access_token);else reject(new Error(response.error_description||response.error||'Google ไม่อนุญาตสิทธิ์'));},
       error_callback:error=>reject(new Error(error.message||'หน้าต่างยืนยัน Google ถูกปิดหรือเปิดไม่ได้'))
     });
-    googleTokenClient.requestAccessToken({prompt:'consent'});
+    googleTokenClient.requestAccessToken();
   });
 }
 async function findDriveBackup(token){
