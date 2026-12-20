@@ -381,7 +381,6 @@ async function cloudSync(){
   try {
   const base=document.getElementById('workerUrl').value.trim().replace(/\/+$/,'');
   const token=document.getElementById('apiToken').value.trim()||sessionStorage.getItem('stockstore_api_token')||'';
-  const status=document.getElementById('cloudMsg');
   const button=document.querySelector('#cloudCard button[onclick="cloudSync()"]');
   if(!base||!token){status.textContent='กรอก Worker URL และ API Token ให้ครบ';return;}
   if(!/^https:\/\//i.test(base)){status.textContent='Worker URL ต้องขึ้นต้นด้วย https://';return;}
