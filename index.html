@@ -43,6 +43,9 @@
   <h1>MangaSuphan Stock (มือหนึ่ง)</h1>
   <div class="sub" id="backupInfo">เก็บในเครื่อง (IndexedDB) • เตรียม SKU สำหรับ Shopee / Lazada / TikTok</div>
 
+
+  <div class="card" id="cloudCard"><b>Cloud Sync (D1)</b><div class="sub">ใส่ API_TOKEN จาก Cloudflare เพื่อซิงก์กับฐานข้อมูลออนไลน์ อย่าเผยแพร่ Token</div><label>Worker URL</label><input id="workerUrl" placeholder="https://stockstore.ชื่อบัญชี.workers.dev" /><label style="margin-top:8px">API Token</label><input id="apiToken" type="password" autocomplete="off" placeholder="API_TOKEN จาก Cloudflare" /><div class="row"><button onclick="cloudSync()">เชื่อมต่อและซิงก์</button><button class="sec" onclick="forgetCloudToken()">ล้าง Token จากหน้านี้</button></div><div class="msg" id="cloudMsg">ยังไม่เชื่อม Cloud</div></div>
+
   <div class="stats">
     <div class="stat"><b id="sItems">0</b><span>รายการ</span></div>
     <div class="stat"><b id="sQty">0</b><span>เล่ม/ชุดรวม</span></div>
@@ -310,6 +313,10 @@ function updateBackupLabel() {
     ? `Backup ล่าสุด: ${new Date(last).toLocaleString('th-TH')}`
     : 'ยังไม่เคย Backup • กด Backup JSON เพื่อเก็บลง Google Drive';
 }
+
+
+function forgetCloudToken(){sessionStorage.removeItem('stockstore_api_token');document.getElementById('apiToken').value='';document.getElementById('cloudMsg').textContent='ล้าง Token แล้ว';}
+async function cloudSync(){const base=document.getElementById('workerUrl').value.trim().replace(/\\/$/,'');const token=document.getElementById('apiToken').value.trim()||sessionStorage.getItem('stockstore_api_token')||'';const status=document.getElementById('cloudMsg');if(!base||!token){status.textContent='กรอก Worker URL และ API Token ก่อน';return;}sessionStorage.setItem('stockstore_api_token',token);const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};try{status.textContent='กำลังอ่าน Cloud…';const response=await fetch(base+'/items',{headers});if(!response.ok)throw new Error('Cloud API ตอบ '+response.status+' ตรวจ URL/Token');const payload=await response.json();const cloudItems=Array.isArray(payload.items)?payload.items:[];const localItems=await new Promise((res,rej)=>{const tx=db.transaction(STORE,'readonly').objectStore(STORE).getAll();tx.onsuccess=()=>res(tx.result);tx.onerror=()=>rej(tx.error);});const byId=new Map(localItems.map(x=>[String(x.id),x]));for(const item of cloudItems){if(!item||!item.id)continue;const local=byId.get(String(item.id));if(!local||String(item.updatedAt||'')>String(local.updatedAt||''))await putItem(item);}const merged=await new Promise((res,rej)=>{const tx=db.transaction(STORE,'readonly').objectStore(STORE).getAll();tx.onsuccess=()=>res(tx.result);tx.onerror=()=>rej(tx.error);});let uploaded=0;for(const item of merged){const out=await fetch(base+'/items',{method:'POST',headers,body:JSON.stringify(item)});if(!out.ok)throw new Error('ส่งรายการ '+item.sku+' ไม่สำเร็จ: '+out.status);uploaded++;}await render();status.textContent='ซิงก์สำเร็จ Cloud '+cloudItems.length+' รายการ / ส่ง '+uploaded+' รายการ';}catch(e){status.textContent='ซิงก์ไม่สำเร็จ: '+e.message;}}
 
 (async () => { await openDb(); updateBackupLabel(); render(); })();
 </script>
