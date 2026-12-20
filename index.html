@@ -3,7 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MangaSuphan Stock — มือหนึ่ง</title>
+  <title>Stockstore — MangaSuphan</title>
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icons/stockstore.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icons/stockstore-192.png" />
   <style>
     :root { --bg:#0f172a; --card:#1e293b; --line:#334155; --txt:#f8fafc; --mut:#94a3b8; --acc:#22c55e; --warn:#f59e0b; --err:#ef4444; }
     * { box-sizing:border-box; font-family:system-ui,-apple-system,"Noto Sans Thai",sans-serif; }
@@ -366,6 +373,15 @@ async function cloudSync(){
 }
 
 (async () => { await openDb(); updateBackupLabel(); const savedUrl=localStorage.getItem('stockstore_worker_url'); if(savedUrl)document.getElementById('workerUrl').value=savedUrl; await render(); await syncIfConfigured(); })();
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./service-worker.js", { scope: "./" })
+      .catch(error => console.error("Stockstore PWA service worker registration failed:", error));
+  });
+}
 </script>
 </body>
 </html>
