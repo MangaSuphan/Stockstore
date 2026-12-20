@@ -114,12 +114,12 @@ const DB_NAME = 'mangasuphan_v1', STORE = 'products';
 let db, editId = null, barcodeScanner = null, coverPhotoData = "", coverPhotoKey = "";
 const r2ImageUrls = new Map();
 async function uploadCoverToR2(dataUrl) {
- const base=(document.getElementById('workerUrl').value.trim()||localStorage.getItem('stockstore_worker_url')||'').replace(/\\/+$/,'');
+ const base=(document.getElementById('workerUrl').value.trim()||localStorage.getItem('stockstore_worker_url')||'').replace(/\/+$/,'');
  const token=document.getElementById('apiToken').value.trim()||sessionStorage.getItem('stockstore_api_token')||'';
  if(!base||!token)throw new Error('ต้องใส่ Worker URL และ API Token ก่อนอัปโหลด R2');
  const blob=await (await fetch(dataUrl)).blob();const response=await fetch(base+'/images',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':blob.type||'image/jpeg'},body:blob});const result=await response.json().catch(()=>({}));if(!response.ok||!result.key)throw new Error(result.error||'อัปโหลดรูป R2 ไม่สำเร็จ HTTP '+response.status);return result.key;
 }
-async function loadR2Image(img){const key=img.dataset.r2Key;if(!key)return;if(r2ImageUrls.has(key)){img.src=r2ImageUrls.get(key);return;}const base=(document.getElementById('workerUrl').value.trim()||localStorage.getItem('stockstore_worker_url')||'').replace(/\\/+$/,'');const token=document.getElementById('apiToken').value.trim()||sessionStorage.getItem('stockstore_api_token')||'';if(!base||!token)return;try{const response=await fetch(base+'/images/'+encodeURIComponent(key),{headers:{Authorization:'Bearer '+token}});if(!response.ok)return;const objectUrl=URL.createObjectURL(await response.blob());r2ImageUrls.set(key,objectUrl);img.src=objectUrl;}catch(e){console.warn('R2 image load failed',e);}}
+async function loadR2Image(img){const key=img.dataset.r2Key;if(!key)return;if(r2ImageUrls.has(key)){img.src=r2ImageUrls.get(key);return;}const base=(document.getElementById('workerUrl').value.trim()||localStorage.getItem('stockstore_worker_url')||'').replace(/\/+$/,'');const token=document.getElementById('apiToken').value.trim()||sessionStorage.getItem('stockstore_api_token')||'';if(!base||!token)return;try{const response=await fetch(base+'/images/'+encodeURIComponent(key),{headers:{Authorization:'Bearer '+token}});if(!response.ok)return;const objectUrl=URL.createObjectURL(await response.blob());r2ImageUrls.set(key,objectUrl);img.src=objectUrl;}catch(e){console.warn('R2 image load failed',e);}}
 async function loadR2Images(){document.querySelectorAll('img[data-r2-key]').forEach(loadR2Image);}
 
 async function startBarcodeScan() {
@@ -212,7 +212,8 @@ async function previewCoverPhoto(event) {
   } catch (error) {
     showMsg('บีบอัดรูปไม่สำเร็จ: ' + error.message);
   } finally { URL.revokeObjectURL(objectUrl); }
-}\nasync function saveItem() {
+}
+async function saveItem() {
   const sku = val('sku'), title = val('title');
   if (!sku || !title) { showMsg('กรอก SKU หลัก และ ชื่อเรื่อง ก่อนครับ'); return; }
   const now = new Date().toISOString();
