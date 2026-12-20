@@ -216,6 +216,10 @@ async function previewCoverPhoto(event) {
 async function saveItem() {
   const sku = val('sku'), title = val('title');
   if (!sku || !title) { showMsg('กรอก SKU หลัก และ ชื่อเรื่อง ก่อนครับ'); return; }
+  const existingItems = await getAll();
+  const normalizedSku = sku.trim().toLocaleLowerCase();
+  const duplicate = existingItems.find(x => String(x.sku || '').trim().toLocaleLowerCase() === normalizedSku && String(x.id) !== String(editId || ''));
+  if (duplicate) { showMsg('SKU นี้มีอยู่แล้ว: ' + duplicate.sku + ' — กรุณาใช้ SKU ที่ไม่ซ้ำ'); document.getElementById('sku').focus(); return; }
   const now = new Date().toISOString();
   const item = {
     id: editId || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()),
@@ -273,6 +277,7 @@ async function changeQty(id, delta) {
 }
 
 async function removeItem(id) {
+  if (!confirm('ยืนยันลบรายการสินค้านี้หรือไม่?')) return;
   const all = await getAll();
   const x = all.find(i => i.id === id);
   if (!x) return;
@@ -298,27 +303,27 @@ async function render() {
     <div class="item">
       <div class="top">
         <div style="display:flex;gap:10px;align-items:flex-start;min-width:0">
-          ${(x.coverPhoto||x.coverPhotoKey) ? `<img ${x.coverPhoto ? `src="${x.coverPhoto}"` : `data-r2-key="${esc(x.coverPhotoKey)}"`} alt="ปก ${esc(x.title)}" loading="lazy" style="width:70px;height:95px;object-fit:contain;flex-shrink:0;background:#0b1220;border-radius:6px"/>` : ''}
+          ${(x.coverPhoto||x.coverPhotoKey) ? `<img ${x.coverPhoto ? `src="${esc(x.coverPhoto)}"` : `data-r2-key="${esc(x.coverPhotoKey)}"`} alt="ปก ${esc(x.title)}" loading="lazy" style="width:70px;height:95px;object-fit:contain;flex-shrink:0;background:#0b1220;border-radius:6px"/>` : ''}
           <div>
           <div class="title">${esc(x.title)} ${x.vol ? '• ' + esc(x.vol) : ''}</div>
           <div class="meta">SKU: ${esc(x.sku)} | ${esc(x.pub || '-')} | ชั้น: ${esc(x.loc || '-')} | ขาย: ฿${Number(x.price||0).toLocaleString()}</div>
           </div>
         </div>
-        <button class="del" onclick="removeItem('${x.id}')">ลบ</button>
+        <button class="del" data-action="remove" data-id="${esc(x.id)}">ลบ</button>
       </div>
       <div class="tags">
         <span class="tag">${esc(x.mode)}</span>
-        <span class="tag">${x.weight || 0}g</span>
+        <span class="tag">${esc(x.weight || 0)}g</span>
         ${x.mktSku ? `<span class="tag">MKT: ${esc(x.mktSku)}</span>` : ''}
         <span class="tag">Shopee: ${x.shopee ? '✓' : '×'}</span>
         <span class="tag">Lazada: ${x.lazada ? '✓' : '×'}</span>
         <span class="tag">TikTok: ${x.tiktok ? '✓' : '×'}</span>
       </div>
       <div class="qtybox">
-        <button class="sec mini" onclick="changeQty('${x.id}', -1)">-1</button>
-        <span class="qty">${x.qty}</span>
-        <button class="mini" onclick="changeQty('${x.id}', 1)">+1</button>
-        <button class="sec mini" onclick="editItem('${x.id}')">แก้ไข</button>
+        <button class="sec mini" data-action="qty-minus" data-id="${esc(x.id)}">-1</button>
+        <span class="qty">${esc(x.qty)}</span>
+        <button class="mini" data-action="qty-plus" data-id="${esc(x.id)}">+1</button>
+        <button class="sec mini" data-action="edit" data-id="${esc(x.id)}">แก้ไข</button>
       </div>
     </div>
   `).join('') || '<div class="card">ยังไม่มีรายการสินค้า</div>';
@@ -326,6 +331,15 @@ async function render() {
 }
 
 const listEl = document.getElementById('list');
+listEl.addEventListener('click', event => {
+  const button = event.target.closest('button[data-action][data-id]');
+  if (!button || !listEl.contains(button)) return;
+  const id = button.dataset.id;
+  if (button.dataset.action === 'remove') removeItem(id);
+  else if (button.dataset.action === 'qty-minus') changeQty(id, -1);
+  else if (button.dataset.action === 'qty-plus') changeQty(id, 1);
+  else if (button.dataset.action === 'edit') editItem(id);
+});
 
 async function exportJson() {
   const data = await getAll();
