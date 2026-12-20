@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "MangaSuphan Stockstore",
+  "short_name": "Stockstore",
+  "description": "ระบบจัดการสต็อกหนังสือ MangaSuphan",
+  "lang": "th",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "./icons/stockstore.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
