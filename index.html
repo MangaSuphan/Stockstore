@@ -285,9 +285,12 @@ async function render() {
   listEl.innerHTML = list.map(x => `
     <div class="item">
       <div class="top">
-        <div>
+        <div style="display:flex;gap:10px;align-items:flex-start;min-width:0">
+          ${x.coverPhoto ? `<img src="${x.coverPhoto}" alt="ปก ${esc(x.title)}" loading="lazy" style="width:70px;height:95px;object-fit:contain;flex-shrink:0;background:#0b1220;border-radius:6px"/>` : ''}
+          <div>
           <div class="title">${esc(x.title)} ${x.vol ? '• ' + esc(x.vol) : ''}</div>
           <div class="meta">SKU: ${esc(x.sku)} | ${esc(x.pub || '-')} | ชั้น: ${esc(x.loc || '-')} | ขาย: ฿${Number(x.price||0).toLocaleString()}</div>
+          </div>
         </div>
         <button class="del" onclick="removeItem('${x.id}')">ลบ</button>
       </div>
