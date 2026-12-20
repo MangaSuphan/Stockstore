@@ -169,7 +169,40 @@ function putItem(item) {
 function val(id) { return document.getElementById(id).value.trim(); }
 function num(id) { return Number(document.getElementById(id).value || 0); }
 
-function previewCoverPhoto(event) { const f=event.target.files&&event.target.files[0]; if(!f)return; if(!f.type.startsWith("image/")){showMsg("เลือกไฟล์รูปเท่านั้น");return;} const rd=new FileReader(); rd.onload=()=>{coverPhotoData=String(rd.result||"");const im=document.getElementById("coverPreview");im.src=coverPhotoData;im.style.display="block";};rd.readAsDataURL(f); }\nasync function saveItem() {
+async function previewCoverPhoto(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  if (!file.type.startsWith('image/')) { showMsg('เลือกไฟล์รูปเท่านั้น'); return; }
+  showMsg('กำลังย่อและบีบอัดรูป…');
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const source = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('เปิดไฟล์ภาพไม่ได้'));
+      img.src = objectUrl;
+    });
+    const maxSide = 1200;
+    const scale = Math.min(1, maxSide / Math.max(source.naturalWidth, source.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(source.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(source.naturalHeight * scale));
+    canvas.getContext('2d', { alpha: false }).drawImage(source, 0, 0, canvas.width, canvas.height);
+    let quality = 0.80;
+    let compressed = canvas.toDataURL('image/jpeg', quality);
+    while (compressed.length * 0.75 > 350 * 1024 && quality > 0.50) {
+      quality -= 0.08;
+      compressed = canvas.toDataURL('image/jpeg', quality);
+    }
+    coverPhotoData = compressed;
+    const preview = document.getElementById('coverPreview');
+    preview.src = compressed;
+    preview.style.display = 'block';
+    showMsg('บีบอัดรูปแล้ว เหลือประมาณ ' + Math.round(compressed.length * 0.75 / 1024) + ' KB (' + canvas.width + '×' + canvas.height + ')');
+  } catch (error) {
+    showMsg('บีบอัดรูปไม่สำเร็จ: ' + error.message);
+  } finally { URL.revokeObjectURL(objectUrl); }
+}\nasync function saveItem() {
   const sku = val('sku'), title = val('title');
   if (!sku || !title) { showMsg('กรอก SKU หลัก และ ชื่อเรื่อง ก่อนครับ'); return; }
   const now = new Date().toISOString();
@@ -178,7 +211,7 @@ function previewCoverPhoto(event) { const f=event.target.files&&event.target.fil
     sku, isbn: val('isbn'), title, vol: val('vol'), mode: val('mode'),
     pub: val('pub'), loc: val('loc'), qty: Math.max(0, Math.floor(num('qty'))),
     cover: num('cover'), price: num('price'), weight: num('weight'),
-    mktSku: val('mktSku'),
+    mktSku: val('mktSku'), coverPhoto: coverPhotoData,
     shopee: document.getElementById('chShopee').checked,
     lazada: document.getElementById('chLazada').checked,
     tiktok: document.getElementById('chTiktok').checked,
@@ -210,7 +243,7 @@ async function editItem(id) {
   sku.value = x.sku; isbn.value = x.isbn || ''; title.value = x.title; vol.value = x.vol || '';
   mode.value = x.mode || 'แยกเล่ม'; pub.value = x.pub || ''; loc.value = x.loc || '';
   qty.value = x.qty; cover.value = x.cover || 0; price.value = x.price || 0; weight.value = x.weight || 0;
-  mktSku.value = x.mktSku || '';
+  mktSku.value = x.mktSku || ''; coverPhotoData = x.coverPhoto || ''; const coverImg = document.getElementById('coverPreview'); coverImg.src = coverPhotoData; coverImg.style.display = coverPhotoData ? 'block' : 'none';
   chShopee.checked = !!x.shopee; chLazada.checked = !!x.lazada; chTiktok.checked = !!x.tiktok;
   saveBtn.textContent = 'อัปเดตรายการ';
   window.scrollTo({ top: 0, behavior: 'smooth' });
