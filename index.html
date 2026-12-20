@@ -92,9 +92,9 @@
   <div class="card">
     <input id="q" placeholder="ค้นหา ชื่อเรื่อง / SKU / สำนักพิมพ์ / ชั้นวาง..." oninput="render()" />
     <div class="row">
-      <button id="driveBackupBtn" class="warn mini" onclick="googleDriveBackup()">Backup Google Drive</button>
+      <button id="driveBackupBtn" type="button" class="warn mini" onclick="event.preventDefault();event.stopPropagation();googleDriveBackup()">สำรองขึ้น Google Drive</button>
       <button class="sec mini" onclick="googleDriveRestore()">Restore Google Drive</button>
-      <button class="sec mini" onclick="exportJson()">Backup JSON (ไฟล์)</button>
+      <button class="sec mini" type="button" onclick="exportJson()">ดาวน์โหลด Backup JSON ลงมือถือ</button>
       <button class="sec mini" onclick="document.getElementById('fileJson').click()">Restore JSON</button>
       <button class="sec mini" onclick="exportCsv()">Export CSV (อีคอมเมิร์ซ)</button>
       <input id="fileJson" type="file" accept=".json" style="display:none" onchange="importJson(event)" />
@@ -349,7 +349,7 @@ listEl.addEventListener('click', event => {
 const GOOGLE_CLIENT_ID = '854463014551-0lbsovsro6bkvbsn9c4k0mq6hlsko5r6.apps.googleusercontent.com';
 const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 let googleTokenClient = null;
-function googleDriveStatus(message){ const status=document.getElementById("driveMsg"); if(status)status.textContent=message; }
+function googleDriveStatus(message){ const status=document.getElementById("driveMsg"); if(status){status.textContent=message;status.style.color=message.includes("สำเร็จ")?"#86efac":"#fbbf24";status.scrollIntoView({block:"nearest"});} console.log("[Stockstore Drive Backup]",message); }
 function requestGoogleDriveToken(){
   return new Promise((resolve,reject)=>{
     if(!window.google||!google.accounts||!google.accounts.oauth2){reject(new Error('Google Sign-In library ยังโหลดไม่เสร็จ กรุณารอสักครู่แล้วลองใหม่'));return;}
