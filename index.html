@@ -111,7 +111,16 @@
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
 const DB_NAME = 'mangasuphan_v1', STORE = 'products';
-let db, editId = null, barcodeScanner = null, coverPhotoData = "";
+let db, editId = null, barcodeScanner = null, coverPhotoData = "", coverPhotoKey = "";
+const r2ImageUrls = new Map();
+async function uploadCoverToR2(dataUrl) {
+ const base=(document.getElementById('workerUrl').value.trim()||localStorage.getItem('stockstore_worker_url')||'').replace(/\\/+$/,'');
+ const token=document.getElementById('apiToken').value.trim()||sessionStorage.getItem('stockstore_api_token')||'';
+ if(!base||!token)throw new Error('ต้องใส่ Worker URL และ API Token ก่อนอัปโหลด R2');
+ const blob=await (await fetch(dataUrl)).blob();const response=await fetch(base+'/images',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':blob.type||'image/jpeg'},body:blob});const result=await response.json().catch(()=>({}));if(!response.ok||!result.key)throw new Error(result.error||'อัปโหลดรูป R2 ไม่สำเร็จ HTTP '+response.status);return result.key;
+}
+async function loadR2Image(img){const key=img.dataset.r2Key;if(!key)return;if(r2ImageUrls.has(key)){img.src=r2ImageUrls.get(key);return;}const base=(document.getElementById('workerUrl').value.trim()||localStorage.getItem('stockstore_worker_url')||'').replace(/\\/+$/,'');const token=document.getElementById('apiToken').value.trim()||sessionStorage.getItem('stockstore_api_token')||'';if(!base||!token)return;try{const response=await fetch(base+'/images/'+encodeURIComponent(key),{headers:{Authorization:'Bearer '+token}});if(!response.ok)return;const objectUrl=URL.createObjectURL(await response.blob());r2ImageUrls.set(key,objectUrl);img.src=objectUrl;}catch(e){console.warn('R2 image load failed',e);}}
+async function loadR2Images(){document.querySelectorAll('img[data-r2-key]').forEach(loadR2Image);}
 
 async function startBarcodeScan() {
   const panel = document.getElementById('scannerPanel');
@@ -211,21 +220,22 @@ async function previewCoverPhoto(event) {
     sku, isbn: val('isbn'), title, vol: val('vol'), mode: val('mode'),
     pub: val('pub'), loc: val('loc'), qty: Math.max(0, Math.floor(num('qty'))),
     cover: num('cover'), price: num('price'), weight: num('weight'),
-    mktSku: val('mktSku'), coverPhoto: coverPhotoData,
+    mktSku: val('mktSku'), coverPhoto: coverPhotoData, coverPhotoKey,
     shopee: document.getElementById('chShopee').checked,
     lazada: document.getElementById('chLazada').checked,
     tiktok: document.getElementById('chTiktok').checked,
     updatedAt: now, deleted: false
   };
+  if(coverPhotoData){const cloudBase=document.getElementById('workerUrl').value.trim()||localStorage.getItem('stockstore_worker_url')||'';const cloudToken=document.getElementById('apiToken').value.trim()||sessionStorage.getItem('stockstore_api_token')||'';if(cloudBase&&cloudToken){try{item.coverPhotoKey=await uploadCoverToR2(coverPhotoData);item.coverPhoto='';}catch(error){showMsg('อัปโหลด R2 ไม่สำเร็จ—เก็บรูปไว้ในเครื่องก่อน: '+error.message);}}}
   await putItem(item);
   resetForm();
-  showMsg('บันทึกในเครื่องแล้ว');
+  showMsg(item.coverPhotoKey?'บันทึกสินค้าและรูปบน R2 แล้ว':'บันทึกในเครื่องแล้ว');
   await render();
   await syncIfConfigured();
 }
 
 function resetForm() {
-  editId = null;
+  editId = null; coverPhotoData = ''; coverPhotoKey = ''; document.getElementById('coverPhoto').value=''; document.getElementById('coverPreview').src=''; document.getElementById('coverPreview').style.display='none';
   ['sku','isbn','title','vol','pub','loc','mktSku'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('qty').value = 1;
   document.getElementById('cover').value = 0;
@@ -243,7 +253,7 @@ async function editItem(id) {
   sku.value = x.sku; isbn.value = x.isbn || ''; title.value = x.title; vol.value = x.vol || '';
   mode.value = x.mode || 'แยกเล่ม'; pub.value = x.pub || ''; loc.value = x.loc || '';
   qty.value = x.qty; cover.value = x.cover || 0; price.value = x.price || 0; weight.value = x.weight || 0;
-  mktSku.value = x.mktSku || ''; coverPhotoData = x.coverPhoto || ''; const coverImg = document.getElementById('coverPreview'); coverImg.src = coverPhotoData; coverImg.style.display = coverPhotoData ? 'block' : 'none';
+  mktSku.value = x.mktSku || ''; coverPhotoData = x.coverPhoto || ''; coverPhotoKey = x.coverPhotoKey || ''; const coverImg = document.getElementById('coverPreview'); coverImg.src = coverPhotoData; coverImg.style.display = (coverPhotoData||coverPhotoKey) ? 'block' : 'none'; if(coverPhotoKey&&!coverPhotoData){coverImg.dataset.r2Key=coverPhotoKey;loadR2Image(coverImg);}
   chShopee.checked = !!x.shopee; chLazada.checked = !!x.lazada; chTiktok.checked = !!x.tiktok;
   saveBtn.textContent = 'อัปเดตรายการ';
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -286,7 +296,7 @@ async function render() {
     <div class="item">
       <div class="top">
         <div style="display:flex;gap:10px;align-items:flex-start;min-width:0">
-          ${x.coverPhoto ? `<img src="${x.coverPhoto}" alt="ปก ${esc(x.title)}" loading="lazy" style="width:70px;height:95px;object-fit:contain;flex-shrink:0;background:#0b1220;border-radius:6px"/>` : ''}
+          ${(x.coverPhoto||x.coverPhotoKey) ? `<img ${x.coverPhoto ? `src="${x.coverPhoto}"` : `data-r2-key="${esc(x.coverPhotoKey)}"`} alt="ปก ${esc(x.title)}" loading="lazy" style="width:70px;height:95px;object-fit:contain;flex-shrink:0;background:#0b1220;border-radius:6px"/>` : ''}
           <div>
           <div class="title">${esc(x.title)} ${x.vol ? '• ' + esc(x.vol) : ''}</div>
           <div class="meta">SKU: ${esc(x.sku)} | ${esc(x.pub || '-')} | ชั้น: ${esc(x.loc || '-')} | ขาย: ฿${Number(x.price||0).toLocaleString()}</div>
@@ -310,6 +320,7 @@ async function render() {
       </div>
     </div>
   `).join('') || '<div class="card">ยังไม่มีรายการสินค้า</div>';
+  await loadR2Images();
 }
 
 const listEl = document.getElementById('list');
@@ -397,7 +408,7 @@ async function cloudSync(){
     const merged=await txGet();
     let uploaded=0;
     for(const item of merged){
-      const out=await fetch(base+'/items',{method:'POST',headers,body:JSON.stringify(item)});
+      const cloudItem={...item};if(typeof cloudItem.coverPhoto==='string'&&cloudItem.coverPhoto.startsWith('data:image/'))cloudItem.coverPhoto='';const out=await fetch(base+'/items',{method:'POST',headers,body:JSON.stringify(cloudItem)});
       const result=await out.json().catch(()=>({}));
       if(!out.ok)throw new Error('ส่ง '+(item.sku||item.id)+' ไม่สำเร็จ HTTP '+out.status+' — '+(result.error||'ตรวจ Worker/D1'));
       uploaded++;
