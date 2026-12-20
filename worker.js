@@ -1,5 +1,5 @@
 /**
- * MangaSuphan Stockstore Cloudflare Worker + D1 API
+ * MangaSuphan Stockstore Cloudflare Worker + D1 + R2 API
  * Set Worker secret API_TOKEN and bind D1 database as DB.
  */
 function json(data, status=200) {
@@ -27,13 +27,13 @@ export default {
      if (!body.byteLength || body.byteLength>5*1024*1024) return json({error:"Image must be between 1 byte and 5 MB"},413);
      const ext=type==="image/png"?"png":type==="image/webp"?"webp":"jpg";
      const key="covers/"+crypto.randomUUID()+"."+ext;
-     await env.BOOK_IMAGES.put(key,body,{httpMetadata:{contentType:type,cacheControl:"private, max-age=3600"}});
+     await env["BOOK-IMAGES"].put(key,body,{httpMetadata:{contentType:type,cacheControl:"private, max-age=3600"}});
      return json({ok:true,key,size:body.byteLength});
    }
    if (request.method==="GET" && url.pathname.startsWith("/images/")) {
      const key=decodeURIComponent(url.pathname.slice(8));
      if (!key || key.includes("..")) return json({error:"Invalid image key"},400);
-     const object=await env.BOOK_IMAGES.get(key);
+     const object=await env["BOOK-IMAGES"].get(key);
      if (!object) return json({error:"Image not found"},404);
      const headers=new Headers();
      object.writeHttpMetadata(headers);
@@ -45,7 +45,7 @@ export default {
    if (request.method==="DELETE" && url.pathname.startsWith("/images/")) {
      const key=decodeURIComponent(url.pathname.slice(8));
      if (!key || key.includes("..")) return json({error:"Invalid image key"},400);
-     await env.BOOK_IMAGES.delete(key);
+     await env["BOOK-IMAGES"].delete(key);
      return json({ok:true});
    }
    try {
