@@ -63,7 +63,7 @@
     <div class="grid">
       <div><label>SKU หลัก *</label><input id="sku" placeholder="SIC-BLEACH-01" /></div>
       <div><label>ISBN / บาร์โค้ด</label><div style="display:flex;gap:6px"><input id="isbn" placeholder="978..." /><button type="button" class="sec mini" onclick="startBarcodeScan()">สแกน</button></div></div>
-      <div><label>ชื่อเรื่อง *</label><input id="title" placeholder="บลีช เทพมรณะ" /></div>
+      <div><label>ชื่อเรื่อง *</label><input id="title" placeholder="บลีช เทพมรณะ" /></div><div><label>รูปปก (ถ่ายจากมือถือ)</label><input id="coverPhoto" type="file" accept="image/*" capture="environment" onchange="previewCoverPhoto(event)"/><img id="coverPreview" style="display:none;width:110px;height:150px;object-fit:contain;margin-top:8px"/></div>
       <div><label>เล่ม / ช่วงเล่ม</label><input id="vol" placeholder="เล่ม 1 หรือ 1-20" /></div>
       <div>
         <label>รูปแบบ</label>
@@ -111,7 +111,7 @@
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
 const DB_NAME = 'mangasuphan_v1', STORE = 'products';
-let db, editId = null, barcodeScanner = null;
+let db, editId = null, barcodeScanner = null, coverPhotoData = "";
 
 async function startBarcodeScan() {
   const panel = document.getElementById('scannerPanel');
@@ -169,7 +169,7 @@ function putItem(item) {
 function val(id) { return document.getElementById(id).value.trim(); }
 function num(id) { return Number(document.getElementById(id).value || 0); }
 
-async function saveItem() {
+function previewCoverPhoto(event) { const f=event.target.files&&event.target.files[0]; if(!f)return; if(!f.type.startsWith("image/")){showMsg("เลือกไฟล์รูปเท่านั้น");return;} const rd=new FileReader(); rd.onload=()=>{coverPhotoData=String(rd.result||"");const im=document.getElementById("coverPreview");im.src=coverPhotoData;im.style.display="block";};rd.readAsDataURL(f); }\nasync function saveItem() {
   const sku = val('sku'), title = val('title');
   if (!sku || !title) { showMsg('กรอก SKU หลัก และ ชื่อเรื่อง ก่อนครับ'); return; }
   const now = new Date().toISOString();
