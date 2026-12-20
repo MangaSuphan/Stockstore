@@ -92,13 +92,14 @@
   <div class="card">
     <input id="q" placeholder="ค้นหา ชื่อเรื่อง / SKU / สำนักพิมพ์ / ชั้นวาง..." oninput="render()" />
     <div class="row">
-      <button class="warn mini" onclick="googleDriveBackup()">Backup Google Drive</button>
+      <button id="driveBackupBtn" class="warn mini" onclick="googleDriveBackup()">Backup Google Drive</button>
       <button class="sec mini" onclick="googleDriveRestore()">Restore Google Drive</button>
       <button class="sec mini" onclick="exportJson()">Backup JSON (ไฟล์)</button>
       <button class="sec mini" onclick="document.getElementById('fileJson').click()">Restore JSON</button>
       <button class="sec mini" onclick="exportCsv()">Export CSV (อีคอมเมิร์ซ)</button>
       <input id="fileJson" type="file" accept=".json" style="display:none" onchange="importJson(event)" />
     </div>
+    <div class="msg" id="driveMsg" role="status" aria-live="polite">กด Backup Google Drive เพื่อสำรองข้อมูลรายการสินค้า</div>
   </div>
 
   <div id="list"></div>
@@ -348,7 +349,7 @@ listEl.addEventListener('click', event => {
 const GOOGLE_CLIENT_ID = '854463014551-0lbsovsro6bkvbsn9c4k0mq6hlsko5r6.apps.googleusercontent.com';
 const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 let googleTokenClient = null;
-function googleDriveStatus(message){ showMsg(message); }
+function googleDriveStatus(message){ const status=document.getElementById("driveMsg"); if(status)status.textContent=message; }
 function requestGoogleDriveToken(){
   return new Promise((resolve,reject)=>{
     if(!window.google||!google.accounts||!google.accounts.oauth2){reject(new Error('Google Sign-In library ยังโหลดไม่เสร็จ กรุณารอสักครู่แล้วลองใหม่'));return;}
@@ -369,7 +370,9 @@ async function findDriveBackup(token){
   return (data.files||[])[0]||null;
 }
 async function googleDriveBackup(){
-  googleDriveStatus('กำลังขอสิทธิ์ Google Drive…');
+  const button=document.getElementById("driveBackupBtn");
+  if(button){button.disabled=true;button.textContent="กำลังสำรอง…";}
+  googleDriveStatus('กำลังขอสิทธิ์ Google Drive… กรุณารอและอนุญาตบัญชี Google หากมีหน้าต่างถามสิทธิ์');
   try{
     const token=await requestGoogleDriveToken();
     const items=await getAll();
@@ -386,6 +389,7 @@ async function googleDriveBackup(){
     localStorage.setItem('lastBackup',backup.exportedAt);updateBackupLabel();
     googleDriveStatus('Backup Google Drive สำเร็จ: '+items.length+' รายการ');
   }catch(error){googleDriveStatus('Backup Drive ไม่สำเร็จ: '+error.message);}
+  finally{if(button){button.disabled=false;button.textContent="Backup Google Drive";}}
 }
 async function googleDriveRestore(){
   if(!confirm('กู้ข้อมูลจาก Google Drive โดยนำรายการมาเพิ่ม/เขียนทับตาม ID ในเครื่อง ต้องการดำเนินการต่อหรือไม่?'))return;
