@@ -17,9 +17,9 @@ export default {
      "access-control-allow-methods":"GET, POST, DELETE, OPTIONS"
    }});
    const url=new URL(request.url);
-   if (url.pathname==="/health") return json({ok:true,service:"Stockstore D1 API"});
+   if (url.pathname==="/health") return json({ok:true,service:"Stockstore D1 + R2 API"});
    if (!env.API_TOKEN || request.headers.get("Authorization") !== "Bearer "+env.API_TOKEN) return json({error:"Unauthorized"},401);
-   if (!env.BOOK_IMAGES) return json({error:"R2 binding BOOK_IMAGES missing"},500);
+   if (!env["BOOK-IMAGES"]) return json({error:"R2 binding BOOK-IMAGES missing"},500);
    if (request.method==="POST" && url.pathname==="/images") {
      const type=(request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
      if (!["image/jpeg","image/png","image/webp"].includes(type)) return json({error:"Only JPEG, PNG or WebP images allowed"},415);
