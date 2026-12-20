@@ -9,5 +9,11 @@
       "database_name": "stickstore",
       "database_id": "c548e92b-1c5c-4690-9e11-6cd37b5bbb75"
     }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "BOOK-IMAGES",
+      "bucket_name": "stockstore-image"
+    }
   ]
 }
