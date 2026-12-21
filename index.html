@@ -3,23 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MangaSuphan Stock — มือหนึ่ง (v4)</title>
+  <meta name="theme-color" content="#0f172a" />
+  <title>MangaSuphan Stock — มือหนึ่ง (v6)</title>
   <style>
     :root { --bg:#0f172a; --card:#1e293b; --line:#334155; --txt:#f8fafc; --mut:#94a3b8; --acc:#22c55e; --warn:#f59e0b; --err:#ef4444; }
     * { box-sizing:border-box; font-family:system-ui,-apple-system,"Noto Sans Thai",sans-serif; }
     body { margin:0; background:var(--bg); color:var(--txt); padding:12px; }
     h1 { margin:0 0 4px; font-size:20px; }
     .sub { color:var(--mut); font-size:12px; margin-bottom:12px; }
+    #backupInfo { margin-bottom:2px; }
     .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:12px; }
     .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
     @media (min-width:720px) { .grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
     label { display:block; font-size:11px; color:var(--mut); margin-bottom:3px; }
-    input,select { width:100%; padding:8px 10px; border-radius:8px; border:1px solid var(--line); background:#0b1220; color:var(--txt); font-size:14px; }
+    input,select { width:100%; padding:8px 10px; border-radius:8px; border:1px solid var(--line); background:#0b1220; color:var(--txt); font-size:16px; }
     .checks { display:flex; gap:12px; flex-wrap:wrap; margin-top:8px; font-size:13px; }
     .checks label { display:flex; align-items:center; gap:5px; color:var(--txt); margin:0; }
     .checks input { width:auto; }
-    .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+    .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; align-items:center; }
     button { border:0; border-radius:8px; padding:9px 12px; font-weight:600; cursor:pointer; font-size:13px; color:#06110a; background:var(--acc); }
+    button:disabled { opacity:.55; cursor:wait; }
     button.sec { background:#334155; color:var(--txt); }
     button.warn { background:var(--warn); color:#111827; }
     button.del { background:var(--err); color:#fff; padding:6px 9px; }
@@ -37,11 +40,23 @@
     .qtybox { display:flex; align-items:center; gap:6px; margin-top:10px; flex-wrap:wrap; }
     .qty { min-width:34px; text-align:center; font-weight:700; font-size:15px; }
     .msg { font-size:12px; color:#86efac; margin-top:8px; min-height:16px; }
+    .scanrow { display:flex; gap:6px; }
+    .scanrow input { flex:1; min-width:0; }
+    .scanrow button { white-space:nowrap; padding:8px 10px; }
+    #scannerBox { display:none; margin-top:10px; }
+    #reader { width:100%; overflow:hidden; border-radius:12px; background:#000; }
+    #reader video { width:100% !important; height:auto !important; display:block; }
+    .sortrow { display:flex; gap:8px; align-items:center; margin-top:8px; }
+    .sortrow select { flex:1; min-width:0; }
+    .sortrow span { font-size:12px; color:var(--mut); white-space:nowrap; }
+    #undoBar { display:none; position:fixed; left:12px; right:12px; bottom:12px; z-index:50; background:#451a03; border:1px solid var(--warn); border-radius:12px; padding:10px; align-items:center; gap:8px; box-shadow:0 8px 24px rgba(0,0,0,.45); }
+    #undoText { flex:1; font-size:13px; min-width:0; }
   </style>
 </head>
 <body>
   <h1>MangaSuphan Stock (มือหนึ่ง)</h1>
-  <div class="sub" id="backupInfo">เก็บในเครื่อง (IndexedDB) • v4 • เตรียม SKU สำหรับ Shopee / Lazada / TikTok</div>
+  <div class="sub" id="backupInfo">เก็บในเครื่อง (IndexedDB) • v6 • สแกน ISBN ได้</div>
+  <div class="sub" id="offlineInfo"></div>
 
   <div class="stats">
     <div class="stat"><b id="sItems">0</b><span>รายการ</span></div>
@@ -51,8 +66,14 @@
 
   <div class="card">
     <div class="grid">
-      <div><label>SKU หลัก *</label><input id="sku" placeholder="SIC-BLEACH-01" /></div>
-      <div><label>ISBN / บาร์โค้ด</label><input id="isbn" placeholder="978..." /></div>
+      <div><label>SKU หลัก *</label><input id="sku" placeholder="SIC-BLEACH-01" autocomplete="off" /></div>
+      <div>
+        <label>ISBN / บาร์โค้ด</label>
+        <div class="scanrow">
+          <input id="isbn" placeholder="978..." inputmode="numeric" autocomplete="off" />
+          <button type="button" onclick="startScan()">สแกน</button>
+        </div>
+      </div>
       <div><label>ชื่อเรื่อง *</label><input id="title" placeholder="บลีช เทพมรณะ" /></div>
       <div><label>เล่ม / ช่วงเล่ม</label><input id="vol" placeholder="เล่ม 1 หรือ 1-20" /></div>
       <div>
@@ -65,11 +86,22 @@
       <div><label>ราคาปก (฿)</label><input id="cover" type="number" min="0" value="0" /></div>
       <div><label>ราคาขาย (฿)</label><input id="price" type="number" min="0" value="0" /></div>
       <div><label>น้ำหนัก (กรัม)</label><input id="weight" type="number" min="0" value="180" /></div>
-      <div><label>SKU Shopee / Lazada / TikTok</label><input id="mktSku" placeholder="SHP-01 / LZD-01 / TT-01" /></div>
+      <div><label>SKU 【entity-Shopee¦canonical_name=Shopee】</label><input id="skuShopee" placeholder="SHP-01" autocomplete="off" /></div>
+      <div><label>SKU 【entity-Lazada¦canonical_name=Lazada】</label><input id="skuLazada" placeholder="LZD-01" autocomplete="off" /></div>
+      <div><label>SKU TikTok</label><input id="skuTiktok" placeholder="TT-01" autocomplete="off" /></div>
     </div>
+
+    <div id="scannerBox">
+      <div class="sub" style="margin-bottom:6px">เล็งบาร์โค้ด ISBN หลังปก ให้อยู่ในกรอบกว้าง</div>
+      <div id="reader"></div>
+      <div class="row">
+        <button class="sec" type="button" onclick="stopScan()">ปิดกล้อง</button>
+      </div>
+    </div>
+
     <div class="checks">
-      <label><input type="checkbox" id="chShopee" /> ลง Shopee แล้ว</label>
-      <label><input type="checkbox" id="chLazada" /> ลง Lazada แล้ว</label>
+      <label><input type="checkbox" id="chShopee" /> ลง 【entity-Shopee¦canonical_name=Shopee】 แล้ว</label>
+      <label><input type="checkbox" id="chLazada" /> ลง 【entity-Lazada¦canonical_name=Lazada】 แล้ว</label>
       <label><input type="checkbox" id="chTiktok" /> ลง TikTok แล้ว</label>
     </div>
     <div class="row">
@@ -80,20 +112,41 @@
   </div>
 
   <div class="card">
-    <input id="q" placeholder="ค้นหา ชื่อเรื่อง / SKU / สำนักพิมพ์ / ชั้นวาง..." oninput="render()" />
+    <input id="q" placeholder="ค้นหา ชื่อเรื่อง เล่ม / SKU / ISBN / สำนักพิมพ์ / ชั้นวาง..." oninput="render()" />
+    <div class="sortrow">
+      <select id="sortBy" onchange="render()">
+        <option value="new">เรียง: รายการใหม่ก่อน</option>
+        <option value="loc">เรียง: พิกัดชั้นวาง</option>
+        <option value="title">เรียง: ชื่อเรื่อง</option>
+        <option value="qtyAsc">เรียง: จำนวนน้อยก่อน</option>
+      </select>
+      <span id="resultInfo"></span>
+    </div>
     <div class="row">
       <button class="warn mini" type="button" onclick="exportJson()">ดาวน์โหลด Backup JSON</button>
       <button class="sec mini" type="button" onclick="document.getElementById('fileJson').click()">Restore JSON</button>
-      <button class="sec mini" type="button" onclick="exportCsv()">Export CSV (อีคอมเมิร์ซ)</button>
-      <input id="fileJson" type="file" accept=".json" style="display:none" onchange="importJson(event)" />
+      <button class="sec mini" type="button" onclick="exportCsv()">Export CSV</button>
+      <input id="fileJson" type="file" accept=".json,application/json" style="display:none" onchange="importJson(event)" />
     </div>
+    <div class="msg" id="msg2"></div>
   </div>
 
   <div id="list"></div>
 
+  <div id="undoBar">
+    <span id="undoText"></span>
+    <button class="warn mini" type="button" onclick="undoDelete()">กู้คืน</button>
+    <button class="sec mini" type="button" onclick="dismissUndo()">ปิด</button>
+  </div>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
 const DB_NAME = 'mangasuphan_v1', STORE = 'products';
-let db, editId = null;
+let db, editId = null, legacyMktSku = '', itemCountCache = 0;
+let scanner = null, scanning = false, scanBusy = false;
+let saving = false;
+let qtyChain = Promise.resolve();
+let lastDeleted = null;
 
 function openDb() {
   return new Promise((res, rej) => {
@@ -107,12 +160,17 @@ function openDb() {
   });
 }
 
-function getAll() {
+function getRawAll() {
   return new Promise((res, rej) => {
     const tx = db.transaction(STORE, 'readonly').objectStore(STORE).getAll();
-    tx.onsuccess = () => res((tx.result || []).filter(x => !x.deleted));
+    tx.onsuccess = () => res(tx.result || []);
     tx.onerror = e => rej(e.target.error);
   });
+}
+
+async function getAll() {
+  const raw = await getRawAll();
+  return raw.filter(x => !x.deleted);
 }
 
 function putItem(item) {
@@ -125,33 +183,214 @@ function putItem(item) {
 
 function val(id) { return document.getElementById(id).value.trim(); }
 function num(id) { return Number(document.getElementById(id).value || 0); }
+function cleanIsbn(s) { return String(s || '').replace(/\D/g, ''); }
+function normKey(s) { return String(s || '').trim().replace(/\s+/g, ' ').toLowerCase(); }
+function itemTime(x) { return Number(x && x.updatedMs) || Date.parse((x && x.updatedAt) || '') || 0; }
+function localDateStamp(d) {
+  d = d || new Date();
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+function isValidIsbn13(code) {
+  if (!/^97[89]\d{10}$/.test(code)) return false;
+  let sum = 0;
+  for (let i = 0; i < 12; i++) sum += Number(code[i]) * (i % 2 ? 3 : 1);
+  return (10 - (sum % 10)) % 10 === Number(code[12]);
+}
+
+function showMsg(t) {
+  ['msg', 'msg2'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = t;
+  });
+}
+
+function markChanged() {
+  try {
+    localStorage.setItem('stockDirty', '1');
+    localStorage.setItem('lastChangeAt', new Date().toISOString());
+  } catch (e) {}
+  updateBackupLabel();
+}
+
+function updateBackupLabel() {
+  const el = document.getElementById('backupInfo');
+  if (!el) return;
+  let last = null, dirty = false, lastChange = null;
+  try {
+    last = localStorage.getItem('lastBackup');
+    dirty = localStorage.getItem('stockDirty') === '1';
+    lastChange = localStorage.getItem('lastChangeAt');
+  } catch (e) {}
+  el.style.color = '';
+  el.style.fontWeight = '';
+  if (dirty) {
+    el.textContent = `⚠️ มีการแก้สต๊อกหลัง Backup ล่าสุด${lastChange ? ` (${new Date(lastChange).toLocaleString('th-TH')})` : ''} • กดดาวน์โหลด Backup JSON • v6`;
+    el.style.color = '#fbbf24';
+    el.style.fontWeight = '700';
+    return;
+  }
+  if (last) {
+    const days = Math.floor((Date.now() - Date.parse(last)) / 86400000);
+    if (itemCountCache > 0 && days >= 7) {
+      el.textContent = `⚠️ Backup ล่าสุดเกิน ${days} วันแล้ว (${new Date(last).toLocaleString('th-TH')}) • กดดาวน์โหลด Backup JSON • v6`;
+      el.style.color = '#fbbf24';
+      el.style.fontWeight = '700';
+    } else {
+      el.textContent = `Backup ล่าสุด: ${new Date(last).toLocaleString('th-TH')} • v6`;
+    }
+    return;
+  }
+  if (itemCountCache > 0) {
+    el.textContent = '⚠️ ยังไม่เคย Backup • กดดาวน์โหลด Backup JSON เพื่อเก็บลง Google Drive • v6';
+    el.style.color = '#fbbf24';
+    el.style.fontWeight = '700';
+  } else {
+    el.textContent = 'เก็บในเครื่อง (IndexedDB) • v6 • สแกน ISBN ได้';
+  }
+}
+
+async function handleScan(decodedText) {
+  if (scanBusy) return;
+  const code = cleanIsbn(decodedText);
+  if (!isValidIsbn13(code)) return;
+  scanBusy = true;
+  try {
+    if (navigator.vibrate) navigator.vibrate(80);
+    await stopScan();
+    document.getElementById('isbn').value = code;
+    const all = await getAll();
+    const found = all.find(x => cleanIsbn(x.isbn) === code);
+    if (found && found.id === editId) {
+      showMsg('ISBN ตรงกับรายการที่กำลังแก้ไขอยู่');
+    } else if (found) {
+      await editItem(found.id);
+      showMsg(`เจอในสต๊อกแล้ว: ${found.title} ${found.vol || ''} คงเหลือ ${found.qty} โหลดขึ้นฟอร์มแก้ไขให้แล้ว`);
+    } else {
+      showMsg(`สแกน ISBN ได้: ${code} ยังไม่มีในสต๊อก`);
+      document.getElementById(val('sku') ? 'title' : 'sku').focus();
+    }
+  } finally {
+    scanBusy = false;
+  }
+}
+
+async function startScan() {
+  if (scanning) return;
+  if (typeof Html5Qrcode === 'undefined') {
+    showMsg('โหลดตัวสแกนไม่ได้ เช็คอินเทอร์เน็ตตอนเปิดครั้งแรกก่อนครับ');
+    return;
+  }
+  const box = document.getElementById('scannerBox');
+  box.style.display = 'block';
+  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  try {
+    scanner = new Html5Qrcode('reader', {
+      formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13],
+      useBarCodeDetectorIfSupported: true,
+      verbose: false
+    });
+    scanning = true;
+    await scanner.start(
+      { facingMode: 'environment' },
+      { fps: 10, qrbox: { width: 280, height: 120 } },
+      handleScan,
+      () => {}
+    );
+  } catch (err) {
+    scanning = false;
+    scanner = null;
+    box.style.display = 'none';
+    showMsg('เปิดกล้องไม่ได้ กดอนุญาตกล้องให้เว็บนี้ก่อน หรือเปิดใน Chrome / Safari โดยตรง');
+  }
+}
+
+async function stopScan() {
+  document.getElementById('scannerBox').style.display = 'none';
+  if (scanner && scanning) {
+    scanning = false;
+    try { await scanner.stop(); } catch (e) {}
+    try { scanner.clear(); } catch (e) {}
+  }
+  scanner = null;
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && scanning) stopScan();
+});
 
 async function saveItem() {
-  const sku = val('sku'), title = val('title');
+  if (saving) return;
+  const sku = val('sku'), title = val('title'), isbn = cleanIsbn(val('isbn'));
   if (!sku || !title) { showMsg('กรอก SKU หลัก และ ชื่อเรื่อง ก่อนครับ'); return; }
-  const nowMs = Date.now();
-  const item = {
-    id: editId || (crypto.randomUUID ? crypto.randomUUID() : `${nowMs}-${Math.random().toString(16).slice(2)}`),
-    sku, isbn: val('isbn'), title, vol: val('vol'), mode: val('mode'),
-    pub: val('pub'), loc: val('loc'), qty: Math.max(0, Math.floor(num('qty'))),
-    cover: Math.max(0, num('cover')), price: Math.max(0, num('price')), weight: Math.max(0, num('weight')),
-    mktSku: val('mktSku'),
-    shopee: document.getElementById('chShopee').checked,
-    lazada: document.getElementById('chLazada').checked,
-    tiktok: document.getElementById('chTiktok').checked,
-    updatedAt: new Date(nowMs).toISOString(),
-    updatedMs: nowMs,
-    deleted: false
-  };
-  await putItem(item);
-  resetForm();
-  showMsg('บันทึกเรียบร้อย');
-  await render();
+  if (/^97[89]\d{10}$/.test(isbn) && !isValidIsbn13(isbn)) {
+    if (!confirm(`ISBN ${isbn} เช็คเลขตัวสุดท้ายไม่ผ่าน อาจพิมพ์ผิด\nบันทึกต่อไหม`)) {
+      document.getElementById('isbn').focus();
+      return;
+    }
+  }
+  saving = true;
+  const saveBtn = document.getElementById('saveBtn');
+  saveBtn.disabled = true;
+  try {
+    const all = await getAll();
+    const dup = all.find(x => x.id !== editId && (
+      normKey(x.sku) === normKey(sku) ||
+      (isbn && cleanIsbn(x.isbn) === isbn)
+    ));
+    if (dup) {
+      const reason = normKey(dup.sku) === normKey(sku) ? 'SKU ซ้ำ' : 'ISBN ซ้ำ';
+      const goEdit = confirm(`${reason}กับรายการเดิม:\n${dup.title} ${dup.vol || ''}\nSKU: ${dup.sku} คงเหลือ ${dup.qty}\n\nกด OK เพื่อโหลดรายการเดิมมาแก้ (ข้อมูลในฟอร์มตอนนี้จะถูกแทน)\nกด Cancel เพื่อกลับไปแก้${reason === 'SKU ซ้ำ' ? ' SKU' : ' ISBN'}`);
+      if (goEdit) {
+        await editItem(dup.id);
+        showMsg(`โหลดรายการเดิมให้แล้ว: ${dup.title} ${dup.vol || ''} คงเหลือ ${dup.qty}`);
+      } else {
+        document.getElementById(reason === 'SKU ซ้ำ' ? 'sku' : 'isbn').focus();
+        showMsg(`ยังไม่บันทึก เพราะ${reason}กับรายการเดิม`);
+      }
+      return;
+    }
+
+    const nowMs = Date.now();
+    const old = editId ? all.find(x => x.id === editId) : null;
+    const skuShopee = val('skuShopee'), skuLazada = val('skuLazada'), skuTiktok = val('skuTiktok');
+    const combinedMktSku = [skuShopee, skuLazada, skuTiktok].filter(Boolean).join(' / ');
+    const item = {
+      id: editId || (crypto.randomUUID ? crypto.randomUUID() : `${nowMs}-${Math.random().toString(16).slice(2)}`),
+      sku, isbn, title, vol: val('vol'), mode: val('mode'),
+      pub: val('pub'), loc: val('loc'), qty: Math.max(0, Math.floor(num('qty'))),
+      cover: Math.max(0, num('cover')), price: Math.max(0, num('price')), weight: Math.max(0, num('weight')),
+      skuShopee, skuLazada, skuTiktok,
+      mktSku: combinedMktSku || legacyMktSku || '',
+      shopee: document.getElementById('chShopee').checked,
+      lazada: document.getElementById('chLazada').checked,
+      tiktok: document.getElementById('chTiktok').checked,
+      createdMs: old ? (Number(old.createdMs) || Number(old.sortMs) || itemTime(old) || nowMs) : nowMs,
+      sortMs: old ? (Number(old.sortMs) || Number(old.createdMs) || itemTime(old) || nowMs) : nowMs,
+      updatedAt: new Date(nowMs).toISOString(),
+      updatedMs: nowMs,
+      deleted: false
+    };
+    await putItem(item);
+    const priceNow = item.price;
+    resetForm();
+    markChanged();
+    showMsg(priceNow > 0 ? 'บันทึกเรียบร้อย' : 'บันทึกเรียบร้อย (ยังไม่ใส่ราคาขาย)');
+    await render();
+  } catch (err) {
+    showMsg(`บันทึกไม่สำเร็จ: ${err && err.message ? err.message : 'ลองอีกครั้ง'}`);
+  } finally {
+    saving = false;
+    saveBtn.disabled = false;
+  }
 }
 
 function resetForm() {
   editId = null;
-  ['sku','isbn','title','vol','pub','loc','mktSku'].forEach(id => document.getElementById(id).value = '');
+  legacyMktSku = '';
+  ['sku','isbn','title','vol','pub','loc','skuShopee','skuLazada','skuTiktok'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('mode').value = 'แยกเล่ม';
   document.getElementById('qty').value = 1;
   document.getElementById('cover').value = 0;
   document.getElementById('price').value = 0;
@@ -165,88 +404,329 @@ async function editItem(id) {
   const x = all.find(i => i.id === id);
   if (!x) return;
   editId = x.id;
-  sku.value = x.sku; isbn.value = x.isbn || ''; title.value = x.title; vol.value = x.vol || '';
-  mode.value = x.mode || 'แยกเล่ม'; pub.value = x.pub || ''; loc.value = x.loc || '';
-  qty.value = x.qty; cover.value = x.cover || 0; price.value = x.price || 0; weight.value = x.weight || 0;
-  mktSku.value = x.mktSku || '';
-  chShopee.checked = !!x.shopee; chLazada.checked = !!x.lazada; chTiktok.checked = !!x.tiktok;
-  saveBtn.textContent = 'อัปเดตรายการ';
+  legacyMktSku = (!x.skuShopee && !x.skuLazada && !x.skuTiktok && x.mktSku) ? x.mktSku : '';
+  document.getElementById('sku').value = x.sku;
+  document.getElementById('isbn').value = x.isbn || '';
+  document.getElementById('title').value = x.title;
+  document.getElementById('vol').value = x.vol || '';
+  document.getElementById('mode').value = x.mode || 'แยกเล่ม';
+  document.getElementById('pub').value = x.pub || '';
+  document.getElementById('loc').value = x.loc || '';
+  document.getElementById('qty').value = x.qty;
+  document.getElementById('cover').value = x.cover || 0;
+  document.getElementById('price').value = x.price || 0;
+  document.getElementById('weight').value = x.weight || 0;
+  document.getElementById('skuShopee').value = x.skuShopee || '';
+  document.getElementById('skuLazada').value = x.skuLazada || '';
+  document.getElementById('skuTiktok').value = x.skuTiktok || '';
+  document.getElementById('chShopee').checked = !!x.shopee;
+  document.getElementById('chLazada').checked = !!x.lazada;
+  document.getElementById('chTiktok').checked = !!x.tiktok;
+  document.getElementById('saveBtn').textContent = 'อัปเดตรายการ';
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-async function changeQty(id, delta) {
+function changeQty(id, delta) {
+  qtyChain = qtyChain.then(() => changeQtyNow(id, delta)).catch(() => {});
+  return qtyChain;
+}
+
+async function changeQtyNow(id, delta) {
   const all = await getAll();
   const x = all.find(i => i.id === id);
   if (!x) return;
+  const newQty = Math.max(0, Number(x.qty || 0) + delta);
+  if (newQty === Number(x.qty || 0)) return;
   const nowMs = Date.now();
-  x.qty = Math.max(0, Number(x.qty || 0) + delta);
+  x.qty = newQty;
   x.updatedAt = new Date(nowMs).toISOString();
   x.updatedMs = nowMs;
   await putItem(x);
+  markChanged();
   await render();
+}
+
+function showUndo(id, label) {
+  lastDeleted = { id, label };
+  try {
+    localStorage.setItem('lastDeletedId', id);
+    localStorage.setItem('lastDeletedLabel', label);
+  } catch (e) {}
+  document.getElementById('undoText').textContent = `ลบแล้ว: ${label}`;
+  document.getElementById('undoBar').style.display = 'flex';
+}
+
+function hideUndo() {
+  lastDeleted = null;
+  try {
+    localStorage.removeItem('lastDeletedId');
+    localStorage.removeItem('lastDeletedLabel');
+  } catch (e) {}
+  document.getElementById('undoBar').style.display = 'none';
+}
+
+function dismissUndo() { hideUndo(); }
+
+async function undoDelete() {
+  let id = lastDeleted && lastDeleted.id;
+  if (!id) {
+    try { id = localStorage.getItem('lastDeletedId'); } catch (e) {}
+  }
+  if (!id) { hideUndo(); return; }
+  const raw = await getRawAll();
+  const x = raw.find(i => i.id === id);
+  if (!x || !x.deleted) {
+    hideUndo();
+    showMsg('ไม่พบรายการที่ลบล่าสุด อาจกู้คืนไปแล้ว');
+    return;
+  }
+  const nowMs = Date.now();
+  x.deleted = false;
+  x.updatedAt = new Date(nowMs).toISOString();
+  x.updatedMs = nowMs;
+  await putItem(x);
+  hideUndo();
+  markChanged();
+  await render();
+  showMsg(`กู้คืนแล้ว: ${x.title} ${x.vol || ''}`);
+}
+
+async function restoreUndoBar() {
+  let id = null, label = '';
+  try {
+    id = localStorage.getItem('lastDeletedId');
+    label = localStorage.getItem('lastDeletedLabel') || '';
+  } catch (e) {}
+  if (!id) return;
+  const raw = await getRawAll();
+  const x = raw.find(i => i.id === id);
+  if (x && x.deleted) showUndo(id, label || `${x.title} ${x.vol || ''}`);
+  else hideUndo();
 }
 
 async function removeItem(id) {
   const all = await getAll();
   const x = all.find(i => i.id === id);
   if (!x) return;
+  if (!confirm(`ลบรายการนี้ใช่ไหม\n${x.title} ${x.vol || ''}\nSKU: ${x.sku} คงเหลือ ${x.qty}`)) return;
   const nowMs = Date.now();
   x.deleted = true;
   x.updatedAt = new Date(nowMs).toISOString();
   x.updatedMs = nowMs;
   await putItem(x);
+  if (editId === id) resetForm();
+  markChanged();
+  showUndo(x.id, `${x.title} ${x.vol || ''}`.trim());
   await render();
+  showMsg('ลบแล้ว กดกู้คืนที่แถบด้านล่างได้');
 }
 
 function esc(s) { return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
 
+function matchesSearch(x, q) {
+  const tokens = String(q || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
+  if (!tokens.length) return true;
+  const fields = [x.sku, x.isbn, cleanIsbn(x.isbn), x.title, x.vol, `${x.title} ${x.vol || ''}`, x.mode, x.pub, x.loc, x.mktSku, x.skuShopee, x.skuLazada, x.skuTiktok];
+  const hay = fields.map(v => String(v || '').toLowerCase());
+  return tokens.every(t => {
+    if (hay.some(h => h.includes(t))) return true;
+    const digits = t.replace(/\D/g, '');
+    return digits.length >= 4 && cleanIsbn(x.isbn).includes(digits);
+  });
+}
+
+function titleCmp(a, b) {
+  return String(a.title || '').localeCompare(String(b.title || ''), 'th', { numeric: true }) ||
+    String(a.vol || '').localeCompare(String(b.vol || ''), 'th', { numeric: true }) ||
+    normKey(a.sku).localeCompare(normKey(b.sku));
+}
+
+function sortItems(list, sortBy) {
+  const arr = [...list];
+  if (sortBy === 'loc') {
+    arr.sort((a, b) => {
+      const la = String(a.loc || '').trim(), lb = String(b.loc || '').trim();
+      if (!la && lb) return 1;
+      if (la && !lb) return -1;
+      return la.localeCompare(lb, 'th', { numeric: true }) || titleCmp(a, b);
+    });
+  } else if (sortBy === 'title') {
+    arr.sort(titleCmp);
+  } else if (sortBy === 'qtyAsc') {
+    arr.sort((a, b) => (Number(a.qty || 0) - Number(b.qty || 0)) || titleCmp(a, b));
+  } else {
+    arr.sort((a, b) => ((Number(b.sortMs) || Number(b.createdMs) || itemTime(b)) - (Number(a.sortMs) || Number(a.createdMs) || itemTime(a))) || titleCmp(a, b));
+  }
+  return arr;
+}
+
 const listEl = document.getElementById('list');
 
-async function render() {
-  const q = val('q').toLowerCase();
-  const all = await getAll();
-  all.sort((a, b) => (b.updatedMs || Date.parse(b.updatedAt || 0) || 0) - (a.updatedMs || Date.parse(a.updatedAt || 0) || 0));
-  const list = all.filter(x => !q || [x.sku,x.title,x.pub,x.loc,x.mktSku,x.isbn].some(v => String(v||'').toLowerCase().includes(q)));
+listEl.addEventListener('click', e => {
+  const btn = e.target.closest('button[data-act]');
+  if (!btn) return;
+  const id = btn.dataset.id;
+  if (btn.dataset.act === 'del') removeItem(id);
+  else if (btn.dataset.act === 'minus') changeQty(id, -1);
+  else if (btn.dataset.act === 'plus') changeQty(id, 1);
+  else if (btn.dataset.act === 'edit') editItem(id);
+});
 
-  sItems.textContent = all.length;
-  sQty.textContent = all.reduce((a,b) => a + Number(b.qty||0), 0);
-  sVal.textContent = all.reduce((a,b) => a + Number(b.qty||0)*Number(b.price||0), 0).toLocaleString();
+async function render() {
+  const q = val('q');
+  const sortBy = document.getElementById('sortBy').value || 'new';
+  try { localStorage.setItem('sortBy', sortBy); } catch (e) {}
+  const all = await getAll();
+  itemCountCache = all.length;
+  updateBackupLabel();
+  const list = sortItems(all.filter(x => matchesSearch(x, q)), sortBy);
+
+  document.getElementById('sItems').textContent = all.length;
+  document.getElementById('sQty').textContent = all.reduce((a,b) => a + Number(b.qty||0), 0);
+  document.getElementById('sVal').textContent = all.reduce((a,b) => a + Number(b.qty||0)*Number(b.price||0), 0).toLocaleString();
+  document.getElementById('resultInfo').textContent = q ? `พบ ${list.length} จาก ${all.length}` : `${all.length} รายการ`;
 
   listEl.innerHTML = list.map(x => `
     <div class="item">
       <div class="top">
         <div>
           <div class="title">${esc(x.title)} ${x.vol ? '• ' + esc(x.vol) : ''}</div>
-          <div class="meta">SKU: ${esc(x.sku)} | ${esc(x.pub || '-')} | ชั้น: ${esc(x.loc || '-')} | ขาย: ฿${Number(x.price||0).toLocaleString()}</div>
+          <div class="meta">SKU: ${esc(x.sku)}${x.isbn ? ' | ISBN: ' + esc(x.isbn) : ''} | ${esc(x.pub || '-')} | ชั้น: ${esc(x.loc || '-')} | ขาย: ฿${Number(x.price||0).toLocaleString()}</div>
         </div>
-        <button class="del" type="button" onclick="removeItem('${esc(x.id)}')">ลบ</button>
+        <button class="del" type="button" data-act="del" data-id="${esc(x.id)}">ลบ</button>
       </div>
       <div class="tags">
         <span class="tag">${esc(x.mode)}</span>
         <span class="tag">${Number(x.weight || 0)}g</span>
-        ${x.mktSku ? `<span class="tag">MKT: ${esc(x.mktSku)}</span>` : ''}
+        ${x.skuShopee ? `<span class="tag">Shopee SKU: ${esc(x.skuShopee)}</span>` : ''}
+        ${x.skuLazada ? `<span class="tag">Lazada SKU: ${esc(x.skuLazada)}</span>` : ''}
+        ${x.skuTiktok ? `<span class="tag">TikTok SKU: ${esc(x.skuTiktok)}</span>` : ''}
+        ${(!x.skuShopee && !x.skuLazada && !x.skuTiktok && x.mktSku) ? `<span class="tag">MKT: ${esc(x.mktSku)}</span>` : ''}
         <span class="tag">Shopee: ${x.shopee ? '✓' : '×'}</span>
         <span class="tag">Lazada: ${x.lazada ? '✓' : '×'}</span>
         <span class="tag">TikTok: ${x.tiktok ? '✓' : '×'}</span>
       </div>
       <div class="qtybox">
-        <button class="sec mini" type="button" onclick="changeQty('${esc(x.id)}', -1)">-1</button>
+        <button class="sec mini" type="button" data-act="minus" data-id="${esc(x.id)}">-1</button>
         <span class="qty">${Number(x.qty || 0)}</span>
-        <button class="mini" type="button" onclick="changeQty('${esc(x.id)}', 1)">+1</button>
-        <button class="sec mini" type="button" onclick="editItem('${esc(x.id)}')">แก้ไข</button>
+        <button class="mini" type="button" data-act="plus" data-id="${esc(x.id)}">+1</button>
+        <button class="sec mini" type="button" data-act="edit" data-id="${esc(x.id)}">แก้ไข</button>
       </div>
     </div>
-  `).join('') || '<div class="card">ยังไม่มีรายการสินค้า</div>';
+  `).join('') || '<div class="card">ไม่พบรายการ</div>';
 }
 
 async function exportJson() {
-  const data = await getAll();
-  const nowMs = Date.now();
-  const now = new Date(nowMs).toISOString();
-  localStorage.setItem('lastBackup', now);
+  const data = await getRawAll();
+  const active = data.filter(x => !x.deleted).length;
+  const deleted = data.length - active;
+  const now = new Date().toISOString();
+  downloadFile(
+    JSON.stringify({ app: 'MangaSuphan Stock', version: 6, exportedAt: now, items: data }, null, 2),
+    `mangasuphan-backup-${localDateStamp()}.json`,
+    'application/json'
+  );
+  try {
+    localStorage.setItem('lastBackup', now);
+    localStorage.removeItem('stockDirty');
+    localStorage.removeItem('lastChangeAt');
+  } catch (e) {}
   updateBackupLabel();
-  downloadFile(JSON.stringify({ exportedAt: now, items: data }, null, 2), `mangasuphan-backup-${now.slice(0,10)}.json`, 'application/json');
-  showMsg('ดาวน์โหลดไฟล์ Backup JSON แล้ว นำไปเก็บใน Google Drive ได้เลย');
+  showMsg(`ดาวน์โหลด Backup แล้ว ${active} รายการ${deleted ? ` รวมประวัติการลบ ${deleted} รายการ` : ''} นำไปเก็บใน Google Drive ได้เลย`);
+}
+
+function normalizeImported(it) {
+  if (!it || typeof it !== 'object' || !it.id) return null;
+  const sku = String(it.sku || '').trim();
+  const title = String(it.title || '').trim();
+  if (!sku || !title) return null;
+  const ms = Number(it.updatedMs) || Date.parse(it.updatedAt || '') || 0;
+  return {
+    ...it,
+    id: String(it.id),
+    sku,
+    title,
+    isbn: cleanIsbn(it.isbn),
+    vol: String(it.vol || ''),
+    mode: String(it.mode || 'แยกเล่ม'),
+    pub: String(it.pub || ''),
+    loc: String(it.loc || ''),
+    qty: Math.max(0, Math.floor(Number(it.qty) || 0)),
+    cover: Math.max(0, Number(it.cover) || 0),
+    price: Math.max(0, Number(it.price) || 0),
+    weight: Math.max(0, Number(it.weight) || 0),
+    skuShopee: String(it.skuShopee || ''),
+    skuLazada: String(it.skuLazada || ''),
+    skuTiktok: String(it.skuTiktok || ''),
+    mktSku: String(it.mktSku || ''),
+    shopee: !!it.shopee,
+    lazada: !!it.lazada,
+    tiktok: !!it.tiktok,
+    deleted: !!it.deleted,
+    createdMs: Number(it.createdMs) || Number(it.sortMs) || ms || Date.now(),
+    sortMs: Number(it.sortMs) || Number(it.createdMs) || ms || Date.now(),
+    updatedMs: ms,
+    updatedAt: it.updatedAt || (ms ? new Date(ms).toISOString() : new Date().toISOString())
+  };
+}
+
+function planImport(currentRaw, importedRaw) {
+  const currentById = new Map(currentRaw.map(x => [String(x.id), x]));
+  const currentSkuToId = new Map();
+  const deletedSkuLatest = new Map();
+  currentRaw.forEach(x => {
+    const k = normKey(x.sku);
+    if (!k) return;
+    if (!x.deleted && !currentSkuToId.has(k)) currentSkuToId.set(k, String(x.id));
+    if (x.deleted) deletedSkuLatest.set(k, Math.max(deletedSkuLatest.get(k) || 0, itemTime(x)));
+  });
+
+  let skippedInvalid = 0, skippedDuplicate = 0, skippedOld = 0;
+  const byId = new Map();
+  importedRaw.forEach(raw => {
+    const it = normalizeImported(raw);
+    if (!it) { skippedInvalid++; return; }
+    const prev = byId.get(it.id);
+    if (!prev || itemTime(it) >= itemTime(prev)) byId.set(it.id, it);
+    else skippedDuplicate++;
+  });
+
+  const bySku = new Map();
+  byId.forEach(it => {
+    const k = normKey(it.sku);
+    const prev = bySku.get(k);
+    if (!prev || itemTime(it) >= itemTime(prev)) {
+      if (prev) skippedDuplicate++;
+      bySku.set(k, it);
+    } else {
+      skippedDuplicate++;
+    }
+  });
+
+  const toPut = [];
+  let added = 0, updated = 0;
+  bySku.forEach(it => {
+    const existing = currentById.get(it.id);
+    const skuOwner = currentSkuToId.get(normKey(it.sku));
+    if (existing) {
+      if (itemTime(it) > itemTime(existing)) {
+        if (!it.deleted && skuOwner && skuOwner !== it.id) skippedDuplicate++;
+        else { toPut.push(it); updated++; }
+      } else {
+        skippedOld++;
+      }
+      return;
+    }
+    if (!it.deleted && skuOwner) { skippedDuplicate++; return; }
+    if (!it.deleted && deletedSkuLatest.has(normKey(it.sku)) && itemTime(it) <= deletedSkuLatest.get(normKey(it.sku))) {
+      skippedOld++;
+      return;
+    }
+    toPut.push(it);
+    added++;
+  });
+
+  return { toPut, added, updated, skippedOld, skippedDuplicate, skippedInvalid, total: importedRaw.length };
 }
 
 async function importJson(e) {
@@ -255,32 +735,74 @@ async function importJson(e) {
   if (!file) return;
   try {
     const parsed = JSON.parse(await file.text());
-    const items = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.items) ? parsed.items : []);
-    let count = 0;
-    for (const it of items) {
-      if (!it || !it.id) continue;
-      const ms = it.updatedMs || Date.parse(it.updatedAt || 0) || Date.now();
-      await putItem({ ...it, updatedMs: ms, updatedAt: it.updatedAt || new Date(ms).toISOString() });
-      count++;
+    const items = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.items) ? parsed.items : null);
+    if (!items) throw new Error('รูปแบบไฟล์ไม่ใช่ Backup ของแอพนี้');
+    if (!items.length) { showMsg('ไฟล์นี้ไม่มีรายการสินค้า'); return; }
+    const plan = planImport(await getRawAll(), items);
+    const skipped = plan.skippedOld + plan.skippedDuplicate + plan.skippedInvalid;
+    if (!plan.toPut.length) {
+      showMsg(`ไม่ได้นำเข้า ข้าม ${skipped} รายการ (เก่ากว่าในเครื่อง ซ้ำ หรือไฟล์ไม่ถูกต้อง) ข้อมูลในเครื่องไม่เปลี่ยน`);
+      return;
     }
-    showMsg(`นำเข้าข้อมูล ${count} รายการแล้ว`);
+    const ok = confirm(`ไฟล์มี ${plan.total} รายการ\nจะเพิ่ม ${plan.added} รายการ\nอัปเดต ${plan.updated} รายการ (ในไฟล์ใหม่กว่าในเครื่อง)\nข้าม ${skipped} รายการ (เก่ากว่าในเครื่อง ซ้ำ หรือไม่ถูกต้อง)\n\nนำเข้าต่อไหม`);
+    if (!ok) { showMsg('ยกเลิกการนำเข้า ข้อมูลในเครื่องไม่เปลี่ยน'); return; }
+    for (const it of plan.toPut) {
+      if (!it.updatedMs) {
+        it.updatedMs = Date.now();
+        it.updatedAt = new Date(it.updatedMs).toISOString();
+      }
+      await putItem(it);
+    }
+    if (editId) resetForm();
+    markChanged();
     await render();
+    await restoreUndoBar();
+    showMsg(`นำเข้าแล้ว เพิ่ม ${plan.added} อัปเดต ${plan.updated} ข้าม ${skipped} รายการ`);
   } catch (err) {
-    showMsg(`ไฟล์ JSON ไม่ถูกต้อง: ${err && err.message ? err.message : 'อ่านไฟล์ไม่ได้'}`);
+    showMsg(`นำเข้าไม่สำเร็จ: ${err && err.message ? err.message : 'อ่านไฟล์ไม่ได้'}`);
   } finally {
     input.value = '';
   }
 }
 
+function csvCell(v) {
+  if (typeof v === 'number') return String(v);
+  let s = String(v ?? '');
+  if (/^[=+\-@]/.test(s)) s = "'" + s;
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
 async function exportCsv() {
-  const items = await getAll();
-  const headers = ['sku','mktSku','isbn','title','vol','mode','pub','loc','qty','cover','price','weight','shopee','lazada','tiktok','updatedAt'];
-  const rows = [headers.join(',')];
+  const items = sortItems(await getAll(), 'loc');
+  const headers = ['SKUหลัก','ชื่อสินค้า','ชื่อเรื่อง','เล่ม','รูปแบบ','สำนักพิมพ์','ISBN','พิกัดชั้นวาง','จำนวนคงเหลือ','ราคาปก','ราคาขาย','น้ำหนักกรัม','SKU Shopee','ลง Shopee','SKU Lazada','ลง Lazada','SKU TikTok','ลง TikTok','SKU Marketplaceเดิม','อัปเดตล่าสุด'];
+  const rows = [headers.map(csvCell).join(',')];
   for (const x of items) {
-    rows.push(headers.map(h => `"${String(x[h] ?? '').replace(/"/g,'""')}"`).join(','));
+    const values = [
+      x.sku,
+      `${x.title} ${x.vol || ''}`.trim(),
+      x.title,
+      x.vol || '',
+      x.mode || '',
+      x.pub || '',
+      x.isbn || '',
+      x.loc || '',
+      Number(x.qty || 0),
+      Number(x.cover || 0),
+      Number(x.price || 0),
+      Number(x.weight || 0),
+      x.skuShopee || '',
+      x.shopee ? 'ลงแล้ว' : 'ยังไม่ลง',
+      x.skuLazada || '',
+      x.lazada ? 'ลงแล้ว' : 'ยังไม่ลง',
+      x.skuTiktok || '',
+      x.tiktok ? 'ลงแล้ว' : 'ยังไม่ลง',
+      (!x.skuShopee && !x.skuLazada && !x.skuTiktok) ? (x.mktSku || '') : '',
+      x.updatedAt || ''
+    ];
+    rows.push(values.map(csvCell).join(','));
   }
-  downloadFile('\uFEFF' + rows.join('\n'), `mangasuphan-ecommerce-${new Date().toISOString().slice(0,10)}.csv`, 'text/csv;charset=utf-8;');
-  showMsg('Export CSV สำเร็จ');
+  downloadFile('\uFEFF' + rows.join('\n'), `mangasuphan-stock-${localDateStamp()}.csv`, 'text/csv;charset=utf-8;');
+  showMsg(`Export CSV แล้ว ${items.length} รายการ เรียงตามชั้นวางให้แล้ว`);
 }
 
 function downloadFile(content, name, type) {
@@ -293,21 +815,42 @@ function downloadFile(content, name, type) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function showMsg(t) { document.getElementById('msg').textContent = t; }
-function updateBackupLabel() {
-  const last = localStorage.getItem('lastBackup');
-  document.getElementById('backupInfo').textContent = last
-    ? `Backup ล่าสุด: ${new Date(last).toLocaleString('th-TH')} • v4`
-    : 'ยังไม่เคย Backup • กดดาวน์โหลด Backup JSON เพื่อเก็บลง Google Drive';
+function initSort() {
+  let saved = 'new';
+  try { saved = localStorage.getItem('sortBy') || 'new'; } catch (e) {}
+  const el = document.getElementById('sortBy');
+  if ([...el.options].some(o => o.value === saved)) el.value = saved;
+}
+
+async function requestPersistentStorage() {
+  try {
+    if (navigator.storage && navigator.storage.persist) await navigator.storage.persist();
+  } catch (e) {}
 }
 
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./service-worker.js?v=4').catch(() => {});
+  window.addEventListener('load', async () => {
+    const el = document.getElementById('offlineInfo');
+    try {
+      await navigator.serviceWorker.register('./service-worker.js');
+      await navigator.serviceWorker.ready;
+      el.textContent = 'ออฟไลน์พร้อม: เปิดแอพซ้ำได้แม้ไม่มีเน็ต ข้อมูลยังอยู่ในเครื่องนี้';
+    } catch (e) {
+      el.textContent = 'ออฟไลน์ยังไม่พร้อม: อัปไฟล์ service-worker.js ไว้โฟลเดอร์เดียวกับ index.html ด้วย';
+    }
   });
+} else {
+  document.getElementById('offlineInfo').textContent = 'เบราว์เซอร์นี้ไม่รองรับโหมดออฟไลน์';
 }
 
-(async () => { await openDb(); updateBackupLabel(); await render(); })();
+(async () => {
+  await openDb();
+  initSort();
+  updateBackupLabel();
+  await render();
+  await restoreUndoBar();
+  requestPersistentStorage();
+})();
 </script>
 </body>
 </html>
