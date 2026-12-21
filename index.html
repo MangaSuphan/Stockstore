@@ -66,7 +66,7 @@
   <div class="card">
     <div class="grid">
       <div><label>SKU หลัก *</label><input id="sku" placeholder="SIC-BLEACH-01" /></div>
-      <div><label>ISBN / บาร์โค้ด</label><div style="display:flex;gap:6px"><input id="isbn" placeholder="978..." /><button type="button" class="sec mini" onclick="startBarcodeScan()">สแกน</button></div></div>
+      <div><label>ISBN / บาร์โค้ด</label><div style="display:flex;gap:6px"><input id="isbn" placeholder="978..." /><button type="button" class="sec mini" onclick="startBarcodeScan()">สแกน</button><button type="button" class="sec mini" onclick="lookupBookByIsbn()">ค้นข้อมูล</button></div></div>
       <div><label>ชื่อเรื่อง *</label><input id="title" placeholder="บลีช เทพมรณะ" /></div><div><label>รูปปก (ถ่ายจากมือถือ)</label><input id="coverPhoto" type="file" accept="image/*" capture="environment" onchange="previewCoverPhoto(event)"/><img id="coverPreview" style="display:none;width:110px;height:150px;object-fit:contain;margin-top:8px"/></div>
       <div><label>เล่ม / ช่วงเล่ม</label><input id="vol" placeholder="เล่ม 1 หรือ 1-20" /></div>
       <div>
@@ -144,11 +144,42 @@ async function startBarcodeScan() {
       const code = String(decoded).replace(/[^0-9]/g, '');
       if (!code || code.length < 8 || code.length > 14) { msg.textContent = 'บาร์โค้ดไม่ถูกต้อง ลองสแกนใหม่'; return; }
       document.getElementById('isbn').value = code;
-      msg.textContent = 'อ่านรหัสสำเร็จ: ' + code;
+      msg.textContent = 'อ่านรหัสสำเร็จ: ' + code + ' กำลังค้นข้อมูลหนังสือ…';
       await stopBarcodeScan();
+      await lookupBookByIsbn();
     }, () => {});
     msg.textContent = 'เล็งกล้องไปที่บาร์โค้ดบนปกหนังสือ';
   } catch (err) { msg.textContent = 'เปิดกล้องไม่ได้ กรุณาอนุญาตสิทธิ์กล้องในเบราว์เซอร์ หรือกรอกรหัสเอง'; }
+}
+
+async function lookupBookByIsbn() {
+  const isbn = val('isbn').replace(/[^0-9Xx]/g, '');
+  if (!isbn || (isbn.length !== 10 && isbn.length !== 13)) {
+    showMsg('กรอกหรือสแกน ISBN 10/13 หลักก่อนค้นข้อมูล');
+    return;
+  }
+  showMsg('กำลังค้นข้อมูลจาก Google Books API ด้วย ISBN…');
+  try {
+    const response = await fetch('https://www.googleapis.com/books/v1/volumes?q=' + encodeURIComponent('isbn:' + isbn) + '&maxResults=5');
+    if (!response.ok) throw new Error('Google Books ตอบกลับ HTTP ' + response.status);
+    const data = await response.json();
+    if (!data.items || !data.items.length) {
+      showMsg('Google Books ไม่พบ ISBN นี้ — กรอกชื่อเองหรือถ่ายปกเพื่อใช้ OCR');
+      return;
+    }
+    const book = data.items.map(x => x.volumeInfo || {}).find(v => v.title) || data.items[0].volumeInfo || {};
+    if (book.title && !val('title')) document.getElementById('title').value = book.title;
+    if (book.publisher && !val('pub')) document.getElementById('pub').value = book.publisher;
+    if (book.subtitle && !val('vol')) document.getElementById('vol').value = book.subtitle;
+    if (!val('sku')) document.getElementById('sku').value = 'ISBN-' + isbn;
+    if (book.imageLinks && book.imageLinks.thumbnail && !coverPhotoData && !coverPhotoKey) {
+      document.getElementById('coverPreview').src = book.imageLinks.thumbnail.replace('http:', 'https:');
+      document.getElementById('coverPreview').style.display = 'block';
+    }
+    showMsg('ดึงข้อมูลจาก Google Books แล้ว กรุณาตรวจชื่อ/สำนักพิมพ์ก่อนบันทึก' + (book.title ? ' • ' + book.title : ''));
+  } catch (error) {
+    showMsg('ค้นฐานข้อมูลไม่สำเร็จ: ' + error.message + ' — กรอกเองได้ตามปกติ');
+  }
 }
 
 async function stopBarcodeScan() {
