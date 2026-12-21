@@ -160,7 +160,7 @@ async function lookupBookByIsbn() {
   }
   showMsg('กำลังค้น ISBN ในฐานหอสมุดแห่งชาติ…');
   try {
-    // NLT Primo public search endpoint; no API key is included.
+    // Search National Library of Thailand Primo only. No Google Books fallback.
     const params = new URLSearchParams({
       blendFacetsSeparately: 'false', disableCache: 'false', getMore: '0',
       inst: '66NLT_INST', lang: 'th', limit: '10', offset: '0',
@@ -169,7 +169,7 @@ async function lookupBookByIsbn() {
       vid: '66NLT_INST:66NLT'
     });
     const response = await fetch('https://nlt.primo.exlibrisgroup.com/primaws/rest/pub/pnxs?' + params.toString());
-    if (!response.ok) throw new Error('NLT Primo HTTP ' + response.status);
+    if (!response.ok) throw new Error('หอสมุดแห่งชาติ HTTP ' + response.status);
     const data = await response.json();
     const docs = data.docs || data.results || [];
     const doc = docs.find(x => {
@@ -179,45 +179,23 @@ async function lookupBookByIsbn() {
       const ids = [].concat(ad.ISBN || [], display.identifier || []);
       return ids.some(v => String(v).replace(/[^0-9Xx]/g, '').includes(isbn));
     }) || docs[0];
-    if (doc) {
-      const p = doc.pnx || {};
-      const d = p.display || {};
-      const ad = p.addata || {};
-      const first = v => Array.isArray(v) ? (v[0] || '') : (v || '');
-      const title = first(d.title) || first(ad.btitle);
-      const publisher = first(d.publisher) || first(ad.pub);
-      const author = first(d.creator) || first(ad.au);
-      const pubYear = first(d.creationdate) || first(ad.date);
-      const isbnFound = first(ad.ISBN) || first(d.identifier);
-      if (title && !val('title')) document.getElementById('title').value = title.replace(/\s*\/$/, '').trim();
-      if (publisher && !val('pub')) document.getElementById('pub').value = publisher.replace(/^.*?:\s*/, '').trim();
-      if (!val('sku')) document.getElementById('sku').value = 'ISBN-' + isbn;
-      showMsg('พบข้อมูลจากหอสมุดแห่งชาติ' + (title ? ' • ' + title : '') + (isbnFound ? ' • ISBN ' + isbnFound : '') + ' — ตรวจสอบแล้วกดบันทึก');
+    if (!doc) {
+      showMsg('หอสมุดแห่งชาติไม่พบ ISBN นี้ — กรอกข้อมูลเองได้');
       return;
     }
-    showMsg('NLT ไม่พบ ISBN นี้ กำลังค้น Google Books…');
-  } catch (error) {
-    showMsg('ค้น NLT ไม่สำเร็จ (' + error.message + ') กำลังลอง Google Books…');
-  }
-  try {
-    const response = await fetch('https://www.googleapis.com/books/v1/volumes?q=' + encodeURIComponent('isbn:' + isbn) + '&maxResults=5');
-    if (!response.ok) throw new Error('Google Books HTTP ' + response.status);
-    const data = await response.json();
-    if (!data.items || !data.items.length) {
-      showMsg('ไม่พบ ISBN ใน NLT และ Google Books — กรอกข้อมูลเองได้');
-      return;
-    }
-    const book = data.items.map(x => x.volumeInfo || {}).find(v => v.title) || data.items[0].volumeInfo || {};
-    if (book.title && !val('title')) document.getElementById('title').value = book.title;
-    if (book.publisher && !val('pub')) document.getElementById('pub').value = book.publisher;
+    const p = doc.pnx || {};
+    const d = p.display || {};
+    const ad = p.addata || {};
+    const first = v => Array.isArray(v) ? (v[0] || '') : (v || '');
+    const title = first(d.title) || first(ad.btitle);
+    const publisher = first(d.publisher) || first(ad.pub);
+    const isbnFound = first(ad.ISBN) || first(d.identifier);
+    if (title && !val('title')) document.getElementById('title').value = title.replace(/\\s*\\/$/, '').trim();
+    if (publisher && !val('pub')) document.getElementById('pub').value = publisher.replace(/^.*?:\\s*/, '').trim();
     if (!val('sku')) document.getElementById('sku').value = 'ISBN-' + isbn;
-    if (book.imageLinks && book.imageLinks.thumbnail && !coverPhotoData && !coverPhotoKey) {
-      document.getElementById('coverPreview').src = book.imageLinks.thumbnail.replace('http:', 'https:');
-      document.getElementById('coverPreview').style.display = 'block';
-    }
-    showMsg('ดึงข้อมูลจาก Google Books แล้ว กรุณาตรวจชื่อ/สำนักพิมพ์ก่อนบันทึก' + (book.title ? ' • ' + book.title : ''));
+    showMsg('พบข้อมูลจากหอสมุดแห่งชาติ' + (title ? ' • ' + title : '') + (isbnFound ? ' • ISBN ' + isbnFound : '') + ' — ตรวจสอบแล้วกดบันทึก');
   } catch (error) {
-    showMsg('ค้นฐานข้อมูลไม่สำเร็จ: ' + error.message + ' — กรอกเองได้ตามปกติ');
+    showMsg('ค้นหาหอสมุดแห่งชาติไม่สำเร็จ: ' + error.message + ' — ไม่มีการค้นจาก Google Books กรุณาลองใหม่หรือกรอกข้อมูลเอง');
   }
 }
 async function stopBarcodeScan() {
