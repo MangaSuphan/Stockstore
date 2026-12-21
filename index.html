@@ -490,7 +490,7 @@ async function googleDriveRestore(){
   }catch(error){googleDriveStatus('Restore Drive ไม่สำเร็จ: '+error.message);}
 }
 
-async async function exportJson() {
+async function exportJson() {
   const data = await getAllRaw();
   const now = new Date().toISOString();
   localStorage.setItem('lastBackup', now);
@@ -499,7 +499,7 @@ async async function exportJson() {
   showMsg('ดาวน์โหลดไฟล์ Backup JSON แล้ว นำไปเก็บใน Google Drive ได้เลย');
 }
 
-async async function importJson(e) {
+async function importJson(e) {
   const file = e.target.files[0];
   if (!file) return;
   const parsed = JSON.parse(await file.text());
