@@ -98,6 +98,7 @@
     <div class="drive-actions">
       <button id="driveBackupBtn" type="button" class="drive-backup" onclick="googleDriveBackup()">⬆ สำรองข้อมูลขึ้น Google Drive</button>
       <button id="driveRestoreBtn" type="button" class="drive-restore" onclick="googleDriveRestore()">กู้คืนข้อมูลจาก Google Drive (Restore)</button>
+      <button class="sec mini" type="button" onclick="googleDriveCheckBackup()">ตรวจสอบ Backup บน Drive (ไม่ Restore)</button>
       <button class="sec mini" type="button" onclick="exportJson()">ดาวน์โหลด Backup JSON ลงมือถือ</button>
       <button class="sec mini" type="button" onclick="document.getElementById('fileJson').click()">Restore JSON จากไฟล์</button>
       <button class="sec mini" type="button" onclick="exportCsv()">Export CSV (อีคอมเมิร์ซ)</button>
@@ -394,6 +395,20 @@ async function googleDriveBackup(){
     googleDriveStatus('Backup Google Drive สำเร็จ: '+items.length+' รายการ');
   }catch(error){googleDriveStatus('Backup Drive ไม่สำเร็จ: '+error.message);}
   finally{if(button){button.disabled=false;button.textContent="Backup Google Drive";}}
+}
+async function googleDriveCheckBackup(){
+  googleDriveStatus('กำลังตรวจสอบไฟล์ Backup บน Google Drive…');
+  try{
+    const token=await requestGoogleDriveToken();
+    const file=await findDriveBackup(token);
+    if(!file){googleDriveStatus('ตรวจสอบแล้ว: ไม่พบ stockstore-backup.json ใน appDataFolder ของ Stockstore');return;}
+    const response=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(file.id)+'?alt=media',{headers:{Authorization:'Bearer '+token}});
+    if(!response.ok)throw new Error('อ่านไฟล์ Backup ไม่สำเร็จ HTTP '+response.status);
+    const parsed=await response.json();
+    const items=Array.isArray(parsed)?parsed:(Array.isArray(parsed.items)?parsed.items:[]);
+    const modified=file.modifiedTime?new Date(file.modifiedTime).toLocaleString('th-TH'):'ไม่ทราบ';
+    googleDriveStatus('ตรวจพบ Backup บน Drive • '+items.length+' รายการสินค้า • แก้ไขล่าสุด '+modified+' • ตรวจอย่างเดียว ไม่ได้ Restore');
+  }catch(error){googleDriveStatus('ตรวจสอบ Backup ไม่สำเร็จ: '+error.message);}
 }
 async function googleDriveRestore(){
   if(!confirm('กู้ข้อมูลจาก Google Drive โดยนำรายการมาเพิ่ม/เขียนทับตาม ID ในเครื่อง ต้องการดำเนินการต่อหรือไม่?'))return;
