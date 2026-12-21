@@ -436,7 +436,7 @@ async function findDriveBackup(token){
   if(!response.ok)throw new Error(data.error?.message||'ค้นหาไฟล์ Drive ไม่สำเร็จ HTTP '+response.status);
   return (data.files||[])[0]||null;
 }
-async function googleDriveBackup(){
+async async function googleDriveBackup(){
   const button=document.getElementById("driveBackupBtn");
   if(button){button.disabled=true;button.textContent="กำลังสำรอง…";}
   googleDriveStatus('กำลังขอสิทธิ์ Google Drive… กรุณารอและอนุญาตบัญชี Google หากมีหน้าต่างถามสิทธิ์');
@@ -458,7 +458,7 @@ async function googleDriveBackup(){
   }catch(error){googleDriveStatus('Backup Drive ไม่สำเร็จ: '+error.message);}
   finally{if(button){button.disabled=false;button.textContent="Backup Google Drive";}}
 }
-async function googleDriveCheckBackup(){
+async async function googleDriveCheckBackup(){
   googleDriveStatus('กำลังตรวจสอบไฟล์ Backup บน Google Drive…');
   try{
     const token=await requestGoogleDriveToken();
@@ -472,7 +472,7 @@ async function googleDriveCheckBackup(){
     googleDriveStatus('ตรวจพบ Backup บน Drive • '+items.length+' รายการสินค้า • แก้ไขล่าสุด '+modified+' • ตรวจอย่างเดียว ไม่ได้ Restore');
   }catch(error){googleDriveStatus('ตรวจสอบ Backup ไม่สำเร็จ: '+error.message);}
 }
-async function googleDriveRestore(){
+async async function googleDriveRestore(){
   if(!confirm('กู้ข้อมูลจาก Google Drive โดยนำรายการที่ใหม่กว่าใน Backup มาเพิ่ม/อัปเดตตาม ID โดยไม่เขียนทับข้อมูลที่ใหม่กว่าในเครื่อง ต้องการดำเนินการต่อหรือไม่?'))return;
   googleDriveStatus('กำลังขอสิทธิ์ Google Drive…');
   try{
@@ -499,7 +499,7 @@ async function exportJson() {
   showMsg('ดาวน์โหลดไฟล์ Backup JSON แล้ว นำไปเก็บใน Google Drive ได้เลย');
 }
 
-async function importJson(e) {
+async async function importJson(e) {
   const file = e.target.files[0];
   if (!file) return;
   const parsed = JSON.parse(await file.text());
