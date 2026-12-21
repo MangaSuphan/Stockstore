@@ -191,8 +191,8 @@ async function lookupBookByIsbn() {
     const title = first(d.title) || first(ad.btitle) || first(ad.title);
     const publisher = first(d.publisher) || first(ad.publisher) || first(ad.pub);
     const isbnFound = first(ad.isbn) || first(ad.ISBN) || first(d.identifier);
-    if (title && !val('title')) document.getElementById('title').value = String(title).replace(/\\s*\\/$/, '').trim();
-    if (publisher && !val('pub')) document.getElementById('pub').value = String(publisher).replace(/^.*?:\\s*/, '').trim();
+    if (title && !val('title')) document.getElementById('title').value = String(title).replace(/\s*\/$/, '').trim();
+    if (publisher && !val('pub')) document.getElementById('pub').value = String(publisher).replace(/^.*?:\s*/, '').trim();
     if (!val('sku')) document.getElementById('sku').value = 'ISBN-' + isbn;
     showMsg('พบข้อมูลจากหอสมุดแห่งชาติ' + (title ? ' • ' + title : '') + (isbnFound ? ' • ISBN ' + isbnFound : '') + ' — ตรวจสอบแล้วกดบันทึก');
   } catch (error) {
