@@ -1,27 +1,57 @@
-const CACHE_NAME = "stockstore-ui-v3";
-const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/stockstore.svg"];
-self.addEventListener("install", event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
+const CACHE_NAME = 'mangasuphan-stock-v6';
+const APP_FILES = [
+  './',
+  './index.html',
+  'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js'
+];
+
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await Promise.allSettled(APP_FILES.map(url => cache.add(url)));
+    await self.skipWaiting();
+  })());
 });
-self.addEventListener("activate", event => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key)))).then(() => self.clients.claim()));
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)));
+    await self.clients.claim();
+  })());
 });
-self.addEventListener("fetch", event => {
-  const request = event.request;
-  const url = new URL(request.url);
-  if (request.method !== "GET" || url.origin !== self.location.origin) return;
-  if (url.pathname.includes("/worker") || url.pathname.endsWith("/items")) return;
-  if (request.mode === "navigate") {
-    event.respondWith(fetch(request).then(response => {
-      if (response.ok) caches.open(CACHE_NAME).then(cache => cache.put("./index.html", response.clone()));
-      return response;
-    }).catch(() => caches.match("./index.html")));
+
+self.addEventListener('fetch', event => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  const url = new URL(req.url);
+  const isPage = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
+
+  if (isPage) {
+    event.respondWith((async () => {
+      try {
+        const fresh = await fetch(req);
+        const cache = await caches.open(CACHE_NAME);
+        cache.put('./index.html', fresh.clone());
+        return fresh;
+      } catch (e) {
+        const cached = await caches.match('./index.html', { ignoreSearch: true });
+        if (cached) return cached;
+        throw e;
+      }
+    })());
     return;
   }
-  if (["script", "style", "image", "font"].includes(request.destination)) {
-    event.respondWith(fetch(request).then(response => {
-      if (response.ok) caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
-      return response;
-    }).catch(() => caches.match(request)));
-  }
+
+  event.respondWith((async () => {
+    const cached = await caches.match(req, { ignoreSearch: false });
+    if (cached) return cached;
+    const fresh = await fetch(req);
+    if (fresh && (fresh.ok || fresh.type === 'opaque')) {
+      const cache = await caches.open(CACHE_NAME);
+      cache.put(req, fresh.clone());
+    }
+    return fresh;
+  })());
 });
