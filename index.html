@@ -601,9 +601,20 @@ async function cloudSync(){
 
 <script>
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./service-worker.js", { scope: "./" })
-      .catch(error => console.error("Stockstore PWA service worker registration failed:", error));
+  window.addEventListener("load", async () => {
+    try {
+      const registration = await navigator.serviceWorker.register("./service-worker.js?v=3", { scope: "./", updateViaCache: "none" });
+      await registration.update();
+      if (registration.waiting) registration.waiting.postMessage({ type: "SKIP_WAITING" });
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (!sessionStorage.getItem("stockstore_sw_reloaded")) {
+          sessionStorage.setItem("stockstore_sw_reloaded", "1");
+          location.reload();
+        }
+      });
+    } catch (error) {
+      console.error("Stockstore PWA service worker registration failed:", error);
+    }
   });
 }
 </script>
