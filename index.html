@@ -191,7 +191,6 @@ async function lookupBookByIsbn() {
       const isbnFound = first(ad.ISBN) || first(d.identifier);
       if (title && !val('title')) document.getElementById('title').value = title.replace(/\s*\/$/, '').trim();
       if (publisher && !val('pub')) document.getElementById('pub').value = publisher.replace(/^.*?:\s*/, '').trim();
-      if (author && !val('vol')) document.getElementById('vol').value = author;
       if (!val('sku')) document.getElementById('sku').value = 'ISBN-' + isbn;
       showMsg('พบข้อมูลจากหอสมุดแห่งชาติ' + (title ? ' • ' + title : '') + (isbnFound ? ' • ISBN ' + isbnFound : '') + ' — ตรวจสอบแล้วกดบันทึก');
       return;
@@ -211,7 +210,6 @@ async function lookupBookByIsbn() {
     const book = data.items.map(x => x.volumeInfo || {}).find(v => v.title) || data.items[0].volumeInfo || {};
     if (book.title && !val('title')) document.getElementById('title').value = book.title;
     if (book.publisher && !val('pub')) document.getElementById('pub').value = book.publisher;
-    if (book.subtitle && !val('vol')) document.getElementById('vol').value = book.subtitle;
     if (!val('sku')) document.getElementById('sku').value = 'ISBN-' + isbn;
     if (book.imageLinks && book.imageLinks.thumbnail && !coverPhotoData && !coverPhotoKey) {
       document.getElementById('coverPreview').src = book.imageLinks.thumbnail.replace('http:', 'https:');
@@ -239,12 +237,26 @@ function openDb() {
   });
 }
 
-function getAll() {
+function getAllRaw() {
   return new Promise((res, rej) => {
     const tx = db.transaction(STORE, 'readonly').objectStore(STORE).getAll();
-    tx.onsuccess = () => res(tx.result.filter(x => !x.deleted));
+    tx.onsuccess = () => res(tx.result);
     tx.onerror = e => rej(e.target.error);
   });
+}
+async function getAll() { return (await getAllRaw()).filter(x => !x.deleted); }
+async function mergeImportItems(items) {
+  const localItems = await getAllRaw();
+  const byId = new Map(localItems.map(x => [String(x.id), x]));
+  let added = 0, updated = 0, skipped = 0;
+  for (const item of items) {
+    if (!item || !item.id) { skipped++; continue; }
+    const local = byId.get(String(item.id));
+    if (!local) { await putItem(item); added++; }
+    else if (String(item.updatedAt || '') > String(local.updatedAt || '')) { await putItem(item); updated++; }
+    else skipped++;
+  }
+  return { added, updated, skipped };
 }
 
 function putItem(item) {
@@ -451,7 +463,7 @@ async function googleDriveBackup(){
   googleDriveStatus('กำลังขอสิทธิ์ Google Drive… กรุณารอและอนุญาตบัญชี Google หากมีหน้าต่างถามสิทธิ์');
   try{
     const token=await requestGoogleDriveToken();
-    const items=await getAll();
+    const items=await getAllRaw();
     const backup={app:'Stockstore MangaSuphan',version:1,exportedAt:new Date().toISOString(),items};
     const file=await findDriveBackup(token);
     const metadata={name:'stockstore-backup.json',mimeType:'application/json'};
@@ -482,7 +494,7 @@ async function googleDriveCheckBackup(){
   }catch(error){googleDriveStatus('ตรวจสอบ Backup ไม่สำเร็จ: '+error.message);}
 }
 async function googleDriveRestore(){
-  if(!confirm('กู้ข้อมูลจาก Google Drive โดยนำรายการมาเพิ่ม/เขียนทับตาม ID ในเครื่อง ต้องการดำเนินการต่อหรือไม่?'))return;
+  if(!confirm('กู้ข้อมูลจาก Google Drive โดยนำรายการที่ใหม่กว่าใน Backup มาเพิ่ม/อัปเดตตาม ID โดยไม่เขียนทับข้อมูลที่ใหม่กว่าในเครื่อง ต้องการดำเนินการต่อหรือไม่?'))return;
   googleDriveStatus('กำลังขอสิทธิ์ Google Drive…');
   try{
     const token=await requestGoogleDriveToken();
@@ -493,14 +505,14 @@ async function googleDriveRestore(){
     const parsed=await response.json();
     const items=Array.isArray(parsed)?parsed:(Array.isArray(parsed.items)?parsed.items:[]);
     if(!items.length)throw new Error('ไฟล์ Backup ไม่มีรายการสินค้า');
-    for(const item of items)if(item&&item.id)await putItem(item);
+    const result=await mergeImportItems(items);
     await render();
-    googleDriveStatus('Restore สำเร็จ: นำเข้า/อัปเดต '+items.length+' รายการ');
+    googleDriveStatus('Restore สำเร็จ: เพิ่ม '+result.added+' • อัปเดต '+result.updated+' • ข้ามข้อมูลเก่าหรือไม่ถูกต้อง '+result.skipped);
   }catch(error){googleDriveStatus('Restore Drive ไม่สำเร็จ: '+error.message);}
 }
 
 async function exportJson() {
-  const data = await getAll();
+  const data = await getAllRaw();
   const now = new Date().toISOString();
   localStorage.setItem('lastBackup', now);
   updateBackupLabel();
@@ -513,9 +525,9 @@ async function importJson(e) {
   if (!file) return;
   const parsed = JSON.parse(await file.text());
   const items = Array.isArray(parsed) ? parsed : (parsed.items || []);
-  for (const it of items) if (it && it.id) await putItem(it);
-  showMsg(`นำเข้าข้อมูล ${items.length} รายการแล้ว`);
-  render();
+  const result=await mergeImportItems(items);
+  showMsg(`Import เสร็จ: เพิ่ม ${result.added} • อัปเดต ${result.updated} • ข้าม ${result.skipped}`);
+  await render();
 }
 
 async function exportCsv() {
@@ -548,7 +560,10 @@ function updateBackupLabel() {
 
 async function syncIfConfigured(){const u=document.getElementById('workerUrl').value.trim()||localStorage.getItem('stockstore_worker_url')||'';const t=document.getElementById('apiToken').value.trim()||localStorage.getItem('stockstore_api_token')||'';if(u&&t){document.getElementById('workerUrl').value=u;document.getElementById('apiToken').value=t;await cloudSync();}}
 function forgetCloudToken(){localStorage.removeItem('stockstore_api_token');document.getElementById('apiToken').value='';document.getElementById('cloudMsg').textContent='ล้าง Token แล้ว';}
+let cloudSyncRunning = false;
 async function cloudSync(){
+  if(cloudSyncRunning){document.getElementById('cloudMsg').textContent='กำลังซิงก์อยู่ กรุณารอให้รอบปัจจุบันเสร็จก่อน';return;}
+  cloudSyncRunning=true;
   const status=document.getElementById('cloudMsg');
   status.textContent='ปุ่มทำงานแล้ว กำลังเริ่มเชื่อมต่อ…';
   try {
@@ -571,7 +586,7 @@ async function cloudSync(){
     const payload=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error('อ่าน D1 ไม่ได้ HTTP '+response.status+' — '+(payload.error||'ตรวจ API_TOKEN และ DB binding'));
     if(!Array.isArray(payload.items))throw new Error('API /items ส่งข้อมูลไม่ใช่รายการ items');
-    const txGet=()=>new Promise((res,rej)=>{const tx=db.transaction(STORE,'readonly').objectStore(STORE).getAll();tx.onsuccess=()=>res(tx.result);tx.onerror=()=>rej(tx.error);});
+    const txGet=()=>getAllRaw();
     const localItems=await txGet();
     const byId=new Map(localItems.map(x=>[String(x.id),x]));
     let imported=0,updatedLocal=0;
@@ -594,6 +609,7 @@ async function cloudSync(){
   }catch(e){status.textContent='เชื่อม/ซิงก์ไม่สำเร็จ: '+(e.message||e);}
   finally{if(button){button.disabled=false;button.textContent='เชื่อมต่อและซิงก์';}}
   } catch(e) { status.textContent='เกิด JavaScript Error: '+(e.message||e); console.error(e); }
+  finally { cloudSyncRunning=false; }
 }
 
 (async () => { await openDb(); updateBackupLabel(); const savedUrl=localStorage.getItem('stockstore_worker_url'); const savedToken=localStorage.getItem('stockstore_api_token'); if(savedUrl)document.getElementById('workerUrl').value=savedUrl; if(savedToken)document.getElementById('apiToken').value=savedToken; await render(); await syncIfConfigured(); })();
