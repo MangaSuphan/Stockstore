@@ -393,7 +393,7 @@ async function render() {
       </div>
       <div class="tags">
         <span class="tag">${esc(x.mode)}</span>
-        <span class="tag">${esc(x.weight || 0)}g</span>
+        <span class="tag">${Number(x.weight || 0)}g</span>
         ${x.mktSku ? `<span class="tag">MKT: ${esc(x.mktSku)}</span>` : ''}
         <span class="tag">Shopee: ${x.shopee ? '✓' : '×'}</span>
         <span class="tag">Lazada: ${x.lazada ? '✓' : '×'}</span>
@@ -401,7 +401,7 @@ async function render() {
       </div>
       <div class="qtybox">
         <button class="sec mini" data-action="qty-minus" data-id="${esc(x.id)}">-1</button>
-        <span class="qty">${esc(x.qty)}</span>
+        <span class="qty">${Number(x.qty || 0)}</span>
         <button class="mini" data-action="qty-plus" data-id="${esc(x.id)}">+1</button>
         <button class="sec mini" data-action="edit" data-id="${esc(x.id)}">แก้ไข</button>
       </div>
