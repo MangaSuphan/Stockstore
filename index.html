@@ -2,60 +2,130 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0f172a" />
-  <title>MangaSuphan Stock — มือหนึ่ง (v6)</title>
+  <title>MangaSuphan Stock — มือหนึ่ง (v6.1)</title>
   <style>
-    :root { --bg:#0f172a; --card:#1e293b; --line:#334155; --txt:#f8fafc; --mut:#94a3b8; --acc:#22c55e; --warn:#f59e0b; --err:#ef4444; }
+    :root {
+      --bg:#0f172a; --card:#1e293b; --line:#334155; --txt:#f8fafc;
+      --mut:#cbd5e1; --acc:#22c55e; --warn:#f59e0b; --err:#ef4444;
+      --scale:1;
+    }
     * { box-sizing:border-box; font-family:system-ui,-apple-system,"Noto Sans Thai",sans-serif; }
-    body { margin:0; background:var(--bg); color:var(--txt); padding:12px; }
-    h1 { margin:0 0 4px; font-size:20px; }
-    .sub { color:var(--mut); font-size:12px; margin-bottom:12px; }
-    #backupInfo { margin-bottom:2px; }
-    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:12px; }
-    .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-    @media (min-width:720px) { .grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
-    label { display:block; font-size:11px; color:var(--mut); margin-bottom:3px; }
-    input,select { width:100%; padding:8px 10px; border-radius:8px; border:1px solid var(--line); background:#0b1220; color:var(--txt); font-size:16px; }
-    .checks { display:flex; gap:12px; flex-wrap:wrap; margin-top:8px; font-size:13px; }
-    .checks label { display:flex; align-items:center; gap:5px; color:var(--txt); margin:0; }
-    .checks input { width:auto; }
-    .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; align-items:center; }
-    button { border:0; border-radius:8px; padding:9px 12px; font-weight:600; cursor:pointer; font-size:13px; color:#06110a; background:var(--acc); }
+    html { font-size:calc(16px * var(--scale)); }
+    body {
+      margin:0 auto;
+      max-width:980px;
+      background:var(--bg);
+      color:var(--txt);
+      padding:14px 14px 84px;
+      font-size:1rem;
+      line-height:1.45;
+    }
+    .head { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap; }
+    h1 { margin:0 0 4px; font-size:1.45rem; }
+    .scale-box { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+    .sub { color:var(--mut); font-size:0.85rem; margin-bottom:10px; }
+    #backupInfo { margin-bottom:4px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:14px; }
+    .grid { display:grid; grid-template-columns:1fr; gap:10px; }
+    @media (min-width:560px) { .grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media (min-width:860px) { .grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+    label { display:block; font-size:0.82rem; color:var(--mut); margin-bottom:4px; }
+    input,select {
+      width:100%;
+      padding:10px 12px;
+      border-radius:10px;
+      border:1px solid var(--line);
+      background:#0b1220;
+      color:var(--txt);
+      font-size:1rem;
+      min-height:44px;
+    }
+    .checks { display:flex; gap:14px; flex-wrap:wrap; margin-top:12px; font-size:0.95rem; }
+    .checks label { display:flex; align-items:center; gap:7px; color:var(--txt); margin:0; min-height:36px; }
+    .checks input { width:20px; height:20px; min-height:20px; padding:0; }
+    .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; align-items:center; }
+    button {
+      border:0;
+      border-radius:10px;
+      padding:10px 14px;
+      min-height:42px;
+      font-weight:700;
+      cursor:pointer;
+      font-size:0.95rem;
+      color:#06110a;
+      background:var(--acc);
+    }
     button:disabled { opacity:.55; cursor:wait; }
     button.sec { background:#334155; color:var(--txt); }
     button.warn { background:var(--warn); color:#111827; }
-    button.del { background:var(--err); color:#fff; padding:6px 9px; }
-    button.mini { padding:5px 9px; font-size:12px; }
-    .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px; }
-    .stat { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px; text-align:center; }
-    .stat b { display:block; font-size:18px; }
-    .stat span { font-size:11px; color:var(--mut); }
-    .item { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:8px; }
-    .top { display:flex; justify-content:space-between; gap:8px; align-items:flex-start; }
-    .title { font-weight:700; font-size:15px; }
-    .meta { color:var(--mut); font-size:12px; margin-top:3px; }
-    .tags { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
-    .tag { font-size:11px; padding:2px 7px; border-radius:999px; background:#0b1220; border:1px solid var(--line); color:#cbd5e1; }
-    .qtybox { display:flex; align-items:center; gap:6px; margin-top:10px; flex-wrap:wrap; }
-    .qty { min-width:34px; text-align:center; font-weight:700; font-size:15px; }
-    .msg { font-size:12px; color:#86efac; margin-top:8px; min-height:16px; }
+    button.del { background:var(--err); color:#fff; padding:8px 12px; min-height:38px; }
+    button.mini { padding:7px 11px; min-height:38px; font-size:0.88rem; }
+    .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:14px; }
+    .stat { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 8px; text-align:center; }
+    .stat b { display:block; font-size:1.35rem; }
+    .stat span { font-size:0.82rem; color:var(--mut); }
+    .item { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; }
+    .top { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; }
+    .title { font-weight:700; font-size:1.08rem; }
+    .meta { color:var(--mut); font-size:0.86rem; margin-top:4px; }
+    .tags { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+    .tag { font-size:0.8rem; padding:3px 9px; border-radius:999px; background:#0b1220; border:1px solid var(--line); color:#e2e8f0; }
+    .qtybox { display:flex; align-items:center; gap:8px; margin-top:12px; flex-wrap:wrap; }
+    .qty { min-width:38px; text-align:center; font-weight:700; font-size:1.1rem; }
+    .msg { font-size:0.88rem; color:#86efac; margin-top:8px; min-height:18px; }
     .scanrow { display:flex; gap:6px; }
     .scanrow input { flex:1; min-width:0; }
-    .scanrow button { white-space:nowrap; padding:8px 10px; }
-    #scannerBox { display:none; margin-top:10px; }
+    .scanrow button { white-space:nowrap; padding:10px 12px; }
+    #scannerBox { display:none; margin-top:12px; }
     #reader { width:100%; overflow:hidden; border-radius:12px; background:#000; }
     #reader video { width:100% !important; height:auto !important; display:block; }
-    .sortrow { display:flex; gap:8px; align-items:center; margin-top:8px; }
-    .sortrow select { flex:1; min-width:0; }
-    .sortrow span { font-size:12px; color:var(--mut); white-space:nowrap; }
-    #undoBar { display:none; position:fixed; left:12px; right:12px; bottom:12px; z-index:50; background:#451a03; border:1px solid var(--warn); border-radius:12px; padding:10px; align-items:center; gap:8px; box-shadow:0 8px 24px rgba(0,0,0,.45); }
-    #undoText { flex:1; font-size:13px; min-width:0; }
+    .sortrow { display:flex; gap:8px; align-items:center; margin-top:10px; flex-wrap:wrap; }
+    .sortrow select { flex:1; min-width:200px; }
+    .sortrow span { font-size:0.86rem; color:var(--mut); white-space:nowrap; }
+    #undoBar { display:none; position:fixed; left:12px; right:12px; bottom:12px; z-index:50; background:#451a03; border:1px solid var(--warn); border-radius:12px; padding:12px; align-items:center; gap:8px; box-shadow:0 8px 24px rgba(0,0,0,.45); }
+    #undoText { flex:1; font-size:0.92rem; min-width:0; }
+    #pinGate {
+      position:fixed; inset:0; z-index:999;
+      background:rgba(15,23,42,.98);
+      display:none; align-items:center; justify-content:center; padding:16px;
+    }
+    #pinCard {
+      width:100%; max-width:340px;
+      background:var(--card); border:1px solid var(--line);
+      border-radius:16px; padding:18px; text-align:center;
+    }
+    #pinInput {
+      text-align:center; letter-spacing:8px; font-size:1.5rem; margin:12px 0;
+    }
   </style>
 </head>
 <body>
-  <h1>MangaSuphan Stock (มือหนึ่ง)</h1>
-  <div class="sub" id="backupInfo">เก็บในเครื่อง (IndexedDB) • v6 • สแกน ISBN ได้</div>
+  <div id="pinGate">
+    <div id="pinCard">
+      <h2 id="pinTitle" style="margin:0 0 6px;font-size:1.2rem;">ใส่ PIN เพื่อเข้าใช้งาน</h2>
+      <div class="sub" id="pinSub">ตั้งรหัสตัวเลข 4–6 หลักไว้กันคนกดพลาด</div>
+      <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="••••" />
+      <div class="row" style="justify-content:center;">
+        <button type="button" onclick="submitPin()">ตกลง</button>
+      </div>
+      <div class="msg" id="pinMsg" style="color:#fca5a5;"></div>
+    </div>
+  </div>
+
+  <div class="head">
+    <div>
+      <h1>MangaSuphan Stock (มือหนึ่ง)</h1>
+      <div class="sub" id="backupInfo">เก็บในเครื่อง (IndexedDB) • v6.1 • สแกน ISBN ได้</div>
+    </div>
+    <div class="scale-box">
+      <button class="sec mini" type="button" onclick="changeScale(-0.1)">A-</button>
+      <button class="sec mini" type="button" onclick="changeScale(0.1)">A+</button>
+      <button class="sec mini" type="button" onclick="lockNow()">ล็อก</button>
+      <button class="sec mini" type="button" onclick="resetPin()">เปลี่ยน PIN</button>
+    </div>
+  </div>
   <div class="sub" id="offlineInfo"></div>
 
   <div class="stats">
@@ -86,8 +156,8 @@
       <div><label>ราคาปก (฿)</label><input id="cover" type="number" min="0" value="0" /></div>
       <div><label>ราคาขาย (฿)</label><input id="price" type="number" min="0" value="0" /></div>
       <div><label>น้ำหนัก (กรัม)</label><input id="weight" type="number" min="0" value="180" /></div>
-      <div><label>SKU 【entity-Shopee¦canonical_name=Shopee】</label><input id="skuShopee" placeholder="SHP-01" autocomplete="off" /></div>
-      <div><label>SKU 【entity-Lazada¦canonical_name=Lazada】</label><input id="skuLazada" placeholder="LZD-01" autocomplete="off" /></div>
+      <div><label>SKU Shopee</label><input id="skuShopee" placeholder="SHP-01" autocomplete="off" /></div>
+      <div><label>SKU Lazada</label><input id="skuLazada" placeholder="LZD-01" autocomplete="off" /></div>
       <div><label>SKU TikTok</label><input id="skuTiktok" placeholder="TT-01" autocomplete="off" /></div>
     </div>
 
@@ -100,8 +170,8 @@
     </div>
 
     <div class="checks">
-      <label><input type="checkbox" id="chShopee" /> ลง 【entity-Shopee¦canonical_name=Shopee】 แล้ว</label>
-      <label><input type="checkbox" id="chLazada" /> ลง 【entity-Lazada¦canonical_name=Lazada】 แล้ว</label>
+      <label><input type="checkbox" id="chShopee" /> ลง Shopee แล้ว</label>
+      <label><input type="checkbox" id="chLazada" /> ลง Lazada แล้ว</label>
       <label><input type="checkbox" id="chTiktok" /> ลง TikTok แล้ว</label>
     </div>
     <div class="row">
@@ -147,6 +217,100 @@ let scanner = null, scanning = false, scanBusy = false;
 let saving = false;
 let qtyChain = Promise.resolve();
 let lastDeleted = null;
+
+const PIN_KEY = 'appPinCode';
+const PIN_UNLOCKED = 'appPinUnlocked';
+
+function openPinGate(mode) {
+  const gate = document.getElementById('pinGate');
+  const title = document.getElementById('pinTitle');
+  const sub = document.getElementById('pinSub');
+  const input = document.getElementById('pinInput');
+  const msg = document.getElementById('pinMsg');
+  msg.textContent = '';
+  input.value = '';
+  if (mode === 'setup') {
+    title.textContent = 'ตั้ง PIN ใหม่ (4–6 หลัก)';
+    sub.textContent = 'ใช้สำหรับล็อกหน้าจอแอปบนเครื่องนี้';
+    gate.dataset.mode = 'setup';
+  } else {
+    title.textContent = 'ใส่ PIN เพื่อเข้าใช้งาน';
+    sub.textContent = 'กรอกรหัสที่ตั้งไว้เพื่อปลดล็อก';
+    gate.dataset.mode = 'unlock';
+  }
+  gate.style.display = 'flex';
+  setTimeout(() => input.focus(), 100);
+}
+
+function submitPin() {
+  const gate = document.getElementById('pinGate');
+  const valPin = document.getElementById('pinInput').value.trim();
+  const msg = document.getElementById('pinMsg');
+  if (!/^\d{4,6}$/.test(valPin)) {
+    msg.textContent = 'ใส่ตัวเลข 4 ถึง 6 หลักเท่านั้นครับ';
+    return;
+  }
+  if (gate.dataset.mode === 'setup') {
+    try { localStorage.setItem(PIN_KEY, valPin); sessionStorage.setItem(PIN_UNLOCKED, '1'); } catch (e) {}
+    gate.style.display = 'none';
+    showMsg('ตั้ง PIN เรียบร้อย');
+    return;
+  }
+  let saved = '';
+  try { saved = localStorage.getItem(PIN_KEY) || ''; } catch (e) {}
+  if (valPin === saved) {
+    try { sessionStorage.setItem(PIN_UNLOCKED, '1'); } catch (e) {}
+    gate.style.display = 'none';
+  } else {
+    msg.textContent = 'PIN ไม่ถูกต้อง';
+    document.getElementById('pinInput').value = '';
+  }
+}
+
+function lockNow() {
+  try { sessionStorage.removeItem(PIN_UNLOCKED); } catch (e) {}
+  let saved = '';
+  try { saved = localStorage.getItem(PIN_KEY) || ''; } catch (e) {}
+  openPinGate(saved ? 'unlock' : 'setup');
+}
+
+function resetPin() {
+  let saved = '';
+  try { saved = localStorage.getItem(PIN_KEY) || ''; } catch (e) {}
+  if (!saved) { openPinGate('setup'); return; }
+  const oldPin = prompt('ใส่ PIN เดิมเพื่อยืนยันก่อนเปลี่ยน');
+  if (oldPin !== saved) { showMsg('PIN เดิมไม่ถูกต้อง'); return; }
+  openPinGate('setup');
+}
+
+function initPin() {
+  let saved = '', unlocked = '';
+  try {
+    saved = localStorage.getItem(PIN_KEY) || '';
+    unlocked = sessionStorage.getItem(PIN_UNLOCKED) || '';
+  } catch (e) {}
+  if (!saved) {
+    openPinGate('setup');
+  } else if (unlocked !== '1') {
+    openPinGate('unlock');
+  }
+}
+
+document.getElementById('pinInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') submitPin();
+});
+
+function applyScale(scale) {
+  const clamped = Math.min(1.4, Math.max(0.9, Number(scale) || 1));
+  document.documentElement.style.setProperty('--scale', clamped.toFixed(2));
+  try { localStorage.setItem('uiScale', clamped.toFixed(2)); } catch (e) {}
+}
+
+function changeScale(delta) {
+  let cur = 1;
+  try { cur = Number(localStorage.getItem('uiScale') || 1); } catch (e) {}
+  applyScale(cur + delta);
+}
 
 function openDb() {
   return new Promise((res, rej) => {
@@ -226,7 +390,7 @@ function updateBackupLabel() {
   el.style.color = '';
   el.style.fontWeight = '';
   if (dirty) {
-    el.textContent = `⚠️ มีการแก้สต๊อกหลัง Backup ล่าสุด${lastChange ? ` (${new Date(lastChange).toLocaleString('th-TH')})` : ''} • กดดาวน์โหลด Backup JSON • v6`;
+    el.textContent = `⚠️ มีการแก้สต๊อกหลัง Backup ล่าสุด${lastChange ? ` (${new Date(lastChange).toLocaleString('th-TH')})` : ''} • กดดาวน์โหลด Backup JSON • v6.1`;
     el.style.color = '#fbbf24';
     el.style.fontWeight = '700';
     return;
@@ -234,20 +398,20 @@ function updateBackupLabel() {
   if (last) {
     const days = Math.floor((Date.now() - Date.parse(last)) / 86400000);
     if (itemCountCache > 0 && days >= 7) {
-      el.textContent = `⚠️ Backup ล่าสุดเกิน ${days} วันแล้ว (${new Date(last).toLocaleString('th-TH')}) • กดดาวน์โหลด Backup JSON • v6`;
+      el.textContent = `⚠️ Backup ล่าสุดเกิน ${days} วันแล้ว (${new Date(last).toLocaleString('th-TH')}) • กดดาวน์โหลด Backup JSON • v6.1`;
       el.style.color = '#fbbf24';
       el.style.fontWeight = '700';
     } else {
-      el.textContent = `Backup ล่าสุด: ${new Date(last).toLocaleString('th-TH')} • v6`;
+      el.textContent = `Backup ล่าสุด: ${new Date(last).toLocaleString('th-TH')} • v6.1`;
     }
     return;
   }
   if (itemCountCache > 0) {
-    el.textContent = '⚠️ ยังไม่เคย Backup • กดดาวน์โหลด Backup JSON เพื่อเก็บลง Google Drive • v6';
+    el.textContent = '⚠️ ยังไม่เคย Backup • กดดาวน์โหลด Backup JSON เพื่อเก็บลง Google Drive • v6.1';
     el.style.color = '#fbbf24';
     el.style.fontWeight = '700';
   } else {
-    el.textContent = 'เก็บในเครื่อง (IndexedDB) • v6 • สแกน ISBN ได้';
+    el.textContent = 'เก็บในเครื่อง (IndexedDB) • v6.1 • สแกน ISBN ได้';
   }
 }
 
@@ -291,15 +455,16 @@ async function startScan() {
       useBarCodeDetectorIfSupported: true,
       verbose: false
     });
-    scanning = true;
     await scanner.start(
       { facingMode: 'environment' },
       { fps: 10, qrbox: { width: 280, height: 120 } },
       handleScan,
       () => {}
     );
+    scanning = true;
   } catch (err) {
     scanning = false;
+    try { if (scanner) await scanner.clear(); } catch (e) {}
     scanner = null;
     box.style.display = 'none';
     showMsg('เปิดกล้องไม่ได้ กดอนุญาตกล้องให้เว็บนี้ก่อน หรือเปิดใน Chrome / Safari โดยตรง');
@@ -427,7 +592,9 @@ async function editItem(id) {
 }
 
 function changeQty(id, delta) {
-  qtyChain = qtyChain.then(() => changeQtyNow(id, delta)).catch(() => {});
+  qtyChain = qtyChain.then(() => changeQtyNow(id, delta)).catch(err => {
+    showMsg(`อัปเดตจำนวนไม่สำเร็จ: ${err && err.message ? err.message : 'ลองอีกครั้ง'}`);
+  });
   return qtyChain;
 }
 
@@ -622,7 +789,7 @@ async function exportJson() {
   const deleted = data.length - active;
   const now = new Date().toISOString();
   downloadFile(
-    JSON.stringify({ app: 'MangaSuphan Stock', version: 6, exportedAt: now, items: data }, null, 2),
+    JSON.stringify({ app: 'MangaSuphan Stock', version: 6.1, exportedAt: now, items: data }, null, 2),
     `mangasuphan-backup-${localDateStamp()}.json`,
     'application/json'
   );
@@ -673,12 +840,14 @@ function normalizeImported(it) {
 function planImport(currentRaw, importedRaw) {
   const currentById = new Map(currentRaw.map(x => [String(x.id), x]));
   const currentSkuToId = new Map();
+  const currentIsbnToId = new Map();
   const deletedSkuLatest = new Map();
   currentRaw.forEach(x => {
     const k = normKey(x.sku);
-    if (!k) return;
-    if (!x.deleted && !currentSkuToId.has(k)) currentSkuToId.set(k, String(x.id));
-    if (x.deleted) deletedSkuLatest.set(k, Math.max(deletedSkuLatest.get(k) || 0, itemTime(x)));
+    const isbn = cleanIsbn(x.isbn);
+    if (k && !x.deleted && !currentSkuToId.has(k)) currentSkuToId.set(k, String(x.id));
+    if (k && x.deleted) deletedSkuLatest.set(k, Math.max(deletedSkuLatest.get(k) || 0, itemTime(x)));
+    if (isbn && !x.deleted && !currentIsbnToId.has(isbn)) currentIsbnToId.set(isbn, String(x.id));
   });
 
   let skippedInvalid = 0, skippedDuplicate = 0, skippedOld = 0;
@@ -708,16 +877,17 @@ function planImport(currentRaw, importedRaw) {
   bySku.forEach(it => {
     const existing = currentById.get(it.id);
     const skuOwner = currentSkuToId.get(normKey(it.sku));
+    const isbnOwner = it.isbn ? currentIsbnToId.get(it.isbn) : null;
     if (existing) {
       if (itemTime(it) > itemTime(existing)) {
-        if (!it.deleted && skuOwner && skuOwner !== it.id) skippedDuplicate++;
+        if (!it.deleted && ((skuOwner && skuOwner !== it.id) || (isbnOwner && isbnOwner !== it.id))) skippedDuplicate++;
         else { toPut.push(it); updated++; }
       } else {
         skippedOld++;
       }
       return;
     }
-    if (!it.deleted && skuOwner) { skippedDuplicate++; return; }
+    if (!it.deleted && (skuOwner || isbnOwner)) { skippedDuplicate++; return; }
     if (!it.deleted && deletedSkuLatest.has(normKey(it.sku)) && itemTime(it) <= deletedSkuLatest.get(normKey(it.sku))) {
       skippedOld++;
       return;
@@ -768,7 +938,7 @@ async function importJson(e) {
 function csvCell(v) {
   if (typeof v === 'number') return String(v);
   let s = String(v ?? '');
-  if (/^[=+\-@]/.test(s)) s = "'" + s;
+  if (/^\s*[=+\-@]/.test(s)) s = "'" + s;
   return `"${s.replace(/"/g, '""')}"`;
 }
 
@@ -832,7 +1002,7 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     const el = document.getElementById('offlineInfo');
     try {
-      await navigator.serviceWorker.register('./service-worker.js');
+      await navigator.serviceWorker.register('./service-worker.js?v=6.1');
       await navigator.serviceWorker.ready;
       el.textContent = 'ออฟไลน์พร้อม: เปิดแอพซ้ำได้แม้ไม่มีเน็ต ข้อมูลยังอยู่ในเครื่องนี้';
     } catch (e) {
@@ -844,6 +1014,10 @@ if ('serviceWorker' in navigator) {
 }
 
 (async () => {
+  initPin();
+  let savedScale = 1.1;
+  try { savedScale = Number(localStorage.getItem('uiScale') || 1.1); } catch (e) {}
+  applyScale(savedScale);
   await openDb();
   initSort();
   updateBackupLabel();
