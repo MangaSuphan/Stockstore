@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0f172a" />
-  <title>MangaSuphan Stock — มือหนึ่ง (v6.1)</title>
+  <title>MangaSuphan Stock — มือหนึ่ง (v6.1 Cloud)</title>
   <style>
     :root {
       --bg:#0f172a; --card:#1e293b; --line:#334155; --txt:#f8fafc;
-      --mut:#cbd5e1; --acc:#22c55e; --warn:#f59e0b; --err:#ef4444;
+      --mut:#cbd5e1; --acc:#22c55e; --warn:#f59e0b; --err:#ef4444; --info:#38bdf8;
       --scale:1;
     }
     * { box-sizing:border-box; font-family:system-ui,-apple-system,"Noto Sans Thai",sans-serif; }
@@ -28,8 +28,13 @@
     .sub { color:var(--mut); font-size:0.85rem; margin-bottom:10px; }
     #backupInfo { margin-bottom:4px; }
     .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:14px; }
+    .card-title { font-weight:700; font-size:1rem; margin-bottom:10px; color:#e2e8f0; }
     .grid { display:grid; grid-template-columns:1fr; gap:10px; }
-    @media (min-width:560px) { .grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    .grid-2 { display:grid; grid-template-columns:1fr; gap:10px; }
+    @media (min-width:560px) {
+      .grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .grid-2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    }
     @media (min-width:860px) { .grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
     label { display:block; font-size:0.82rem; color:var(--mut); margin-bottom:4px; }
     input,select {
@@ -60,6 +65,7 @@
     button:disabled { opacity:.55; cursor:wait; }
     button.sec { background:#334155; color:var(--txt); }
     button.warn { background:var(--warn); color:#111827; }
+    button.info { background:var(--info); color:#06131d; }
     button.del { background:var(--err); color:#fff; padding:8px 12px; min-height:38px; }
     button.mini { padding:7px 11px; min-height:38px; font-size:0.88rem; }
     .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:14px; }
@@ -74,7 +80,7 @@
     .tag { font-size:0.8rem; padding:3px 9px; border-radius:999px; background:#0b1220; border:1px solid var(--line); color:#e2e8f0; }
     .qtybox { display:flex; align-items:center; gap:8px; margin-top:12px; flex-wrap:wrap; }
     .qty { min-width:38px; text-align:center; font-weight:700; font-size:1.1rem; }
-    .msg { font-size:0.88rem; color:#86efac; margin-top:8px; min-height:18px; }
+    .msg { font-size:0.88rem; color:#86efac; margin-top:8px; min-height:18px; word-break:break-word; }
     .scanrow { display:flex; gap:6px; }
     .scanrow input { flex:1; min-width:0; }
     .scanrow button { white-space:nowrap; padding:10px 12px; }
@@ -127,6 +133,27 @@
     </div>
   </div>
   <div class="sub" id="offlineInfo"></div>
+
+  <div class="card">
+    <div class="card-title">ตั้งค่า Cloud Sync (Cloudflare Worker)</div>
+    <div class="grid-2">
+      <div>
+        <label>API URL</label>
+        <input id="apiUrl" placeholder="https://stockstore.poroane.workers.dev" autocomplete="off" />
+      </div>
+      <div>
+        <label>API_TOKEN (เก็บในเครื่องนี้เท่านั้น)</label>
+        <input id="apiToken" type="password" placeholder="วางรหัส API_TOKEN ที่ Save ใน Worker" autocomplete="off" />
+      </div>
+    </div>
+    <div class="row">
+      <button class="sec mini" type="button" onclick="saveCloudConfig()">บันทึกการตั้งค่า</button>
+      <button class="info mini" type="button" onclick="checkHealth()">เช็ก /health</button>
+      <button class="warn mini" type="button" onclick="pullFromCloud()">ดึงจากคลาวด์</button>
+      <button class="mini" type="button" onclick="pushToCloud()">ส่งขึ้นคลาวด์</button>
+    </div>
+    <div class="msg" id="cloudMsg"></div>
+  </div>
 
   <div class="stats">
     <div class="stat"><b id="sItems">0</b><span>รายการ</span></div>
@@ -212,6 +239,10 @@
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
 const DB_NAME = 'mangasuphan_v1', STORE = 'products';
+const DEFAULT_API_URL = 'https://stockstore.poroane.workers.dev';
+const API_URL_KEY = 'stockApiUrl';
+const API_TOKEN_KEY = 'stockApiToken';
+
 let db, editId = null, legacyMktSku = '', itemCountCache = 0;
 let scanner = null, scanning = false, scanBusy = false;
 let saving = false;
@@ -220,6 +251,104 @@ let lastDeleted = null;
 
 const PIN_KEY = 'appPinCode';
 const PIN_UNLOCKED = 'appPinUnlocked';
+
+function getApiUrl() {
+  const raw = document.getElementById('apiUrl').value.trim() || DEFAULT_API_URL;
+  return raw.replace(/\/+$/, '');
+}
+function getApiToken() {
+  return document.getElementById('apiToken').value.trim();
+}
+function setCloudMsg(t, isErr = false) {
+  const el = document.getElementById('cloudMsg');
+  if (!el) return;
+  el.style.color = isErr ? '#fca5a5' : '#86efac';
+  el.textContent = t;
+}
+function loadCloudConfig() {
+  let url = DEFAULT_API_URL, token = '';
+  try {
+    url = localStorage.getItem(API_URL_KEY) || DEFAULT_API_URL;
+    token = localStorage.getItem(API_TOKEN_KEY) || '';
+  } catch (e) {}
+  document.getElementById('apiUrl').value = url;
+  document.getElementById('apiToken').value = token;
+}
+function saveCloudConfig() {
+  const url = getApiUrl();
+  const token = getApiToken();
+  try {
+    localStorage.setItem(API_URL_KEY, url);
+    localStorage.setItem(API_TOKEN_KEY, token);
+  } catch (e) {}
+  setCloudMsg(token ? 'บันทึก API URL และ API_TOKEN ในเครื่องแล้ว' : 'บันทึก API URL แล้ว (ยังไม่ได้กรอก API_TOKEN)', !token);
+}
+
+async function apiFetch(path, options = {}) {
+  const url = `${getApiUrl()}${path}`;
+  const token = getApiToken();
+  const headers = { ...(options.headers || {}) };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const res = await fetch(url, { ...options, headers });
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
+  if (!res.ok) {
+    const errDetail = typeof data === 'object' && data && data.error ? data.error : text || `HTTP ${res.status}`;
+    throw new Error(`${res.status}: ${errDetail}`);
+  }
+  return data;
+}
+
+async function checkHealth() {
+  try {
+    const res = await fetch(`${getApiUrl()}/health`);
+    const txt = await res.text();
+    setCloudMsg(`/health (${res.status}): ${txt}`);
+  } catch (e) {
+    setCloudMsg(`เรียก /health ไม่สำเร็จ: ${e.message}`, true);
+  }
+}
+
+async function pullFromCloud() {
+  saveCloudConfig();
+  if (!getApiToken()) { setCloudMsg('กรอก API_TOKEN ก่อนครับ', true); return; }
+  try {
+    setCloudMsg('กำลังดึงข้อมูลจากคลาวด์...');
+    const data = await apiFetch('/items', { method: 'GET' });
+    const items = Array.isArray(data) ? data : (Array.isArray(data && data.items) ? data.items : []);
+    const plan = planImport(await getRawAll(), items);
+    for (const it of plan.toPut) {
+      if (!it.updatedMs) {
+        it.updatedMs = Date.now();
+        it.updatedAt = new Date(it.updatedMs).toISOString();
+      }
+      await putItem(it);
+    }
+    await render();
+    setCloudMsg(`ดึงสำเร็จ: เพิ่ม ${plan.added} อัปเดต ${plan.updated} ข้าม ${plan.skippedOld + plan.skippedDuplicate + plan.skippedInvalid}`);
+  } catch (e) {
+    setCloudMsg(`ดึงไม่สำเร็จ → ${e.message}`, true);
+  }
+}
+
+async function pushToCloud() {
+  saveCloudConfig();
+  if (!getApiToken()) { setCloudMsg('กรอก API_TOKEN ก่อนครับ', true); return; }
+  try {
+    const raw = await getRawAll();
+    if (!raw.length) { setCloudMsg('ไม่มีข้อมูลในเครื่องให้ส่ง', true); return; }
+    setCloudMsg(`กำลังส่ง ${raw.length} รายการขึ้นคลาวด์...`);
+    await apiFetch('/items', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: raw })
+    });
+    setCloudMsg(`ส่งขึ้นคลาวด์สำเร็จ (${raw.length} รายการ)`);
+  } catch (e) {
+    setCloudMsg(`ส่งไม่สำเร็จ → ${e.message}`, true);
+  }
+}
 
 function openPinGate(mode) {
   const gate = document.getElementById('pinGate');
@@ -1015,6 +1144,7 @@ if ('serviceWorker' in navigator) {
 
 (async () => {
   initPin();
+  loadCloudConfig();
   let savedScale = 1.1;
   try { savedScale = Number(localStorage.getItem('uiScale') || 1.1); } catch (e) {}
   applyScale(savedScale);
