@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0f172a" />
-  <title>MangaSuphan Stock — มือหนึ่ง (v6.1 Cloud)</title>
+  <title>MangaSuphan Stock — มือหนึ่ง (v6.1 Cloud + R2)</title>
   <style>
     :root {
       --bg:#0f172a; --card:#1e293b; --line:#334155; --txt:#f8fafc;
@@ -73,7 +73,23 @@
     .stat b { display:block; font-size:1.35rem; }
     .stat span { font-size:0.82rem; color:var(--mut); }
     .item { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; }
-    .top { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; }
+    .top { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; }
+    .item-main { display:flex; gap:12px; align-items:flex-start; min-width:0; flex:1; }
+    .thumb {
+      width:64px; height:90px; object-fit:cover; border-radius:8px;
+      border:1px solid var(--line); background:#0b1220; flex:0 0 auto;
+    }
+    .thumb-empty {
+      width:64px; height:90px; border-radius:8px; border:1px dashed var(--line);
+      background:#0b1220; color:var(--mut); font-size:0.75rem;
+      display:flex; align-items:center; justify-content:center; text-align:center;
+      flex:0 0 auto; padding:4px;
+    }
+    .photo-box { margin-top:12px; padding:12px; border:1px solid var(--line); border-radius:12px; background:#0b1220; }
+    .photo-preview {
+      display:none; width:96px; height:134px; object-fit:cover;
+      border-radius:8px; border:1px solid var(--line); margin-top:10px;
+    }
     .title { font-weight:700; font-size:1.08rem; }
     .meta { color:var(--mut); font-size:0.86rem; margin-top:4px; }
     .tags { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
@@ -123,7 +139,7 @@
   <div class="head">
     <div>
       <h1>MangaSuphan Stock (มือหนึ่ง)</h1>
-      <div class="sub" id="backupInfo">เก็บในเครื่อง (IndexedDB) • v6.1 • สแกน ISBN ได้</div>
+      <div class="sub" id="backupInfo">เก็บในเครื่อง (IndexedDB) • v6.1 + R2 • สแกน ISBN ได้</div>
     </div>
     <div class="scale-box">
       <button class="sec mini" type="button" onclick="changeScale(-0.1)">A-</button>
@@ -135,7 +151,7 @@
   <div class="sub" id="offlineInfo"></div>
 
   <div class="card">
-    <div class="card-title">ตั้งค่า Cloud Sync (Cloudflare Worker)</div>
+    <div class="card-title">ตั้งค่า Cloud Sync (Cloudflare Worker + R2)</div>
     <div class="grid-2">
       <div>
         <label>API URL</label>
@@ -186,6 +202,23 @@
       <div><label>SKU Shopee</label><input id="skuShopee" placeholder="SHP-01" autocomplete="off" /></div>
       <div><label>SKU Lazada</label><input id="skuLazada" placeholder="LZD-01" autocomplete="off" /></div>
       <div><label>SKU TikTok</label><input id="skuTiktok" placeholder="TT-01" autocomplete="off" /></div>
+    </div>
+
+    <div class="photo-box">
+      <label>รูปปกหนังสือ (อัปโหลดขึ้น R2)</label>
+      <div class="row" style="margin-top:6px;">
+        <button class="info mini" type="button" onclick="document.getElementById('cameraInput').click()">ถ่ายรูปกล้อง</button>
+        <button class="sec mini" type="button" onclick="document.getElementById('galleryInput').click()">เลือกจากเครื่อง</button>
+        <button class="sec mini" type="button" onclick="clearCoverImage()">ลบรูป</button>
+      </div>
+      <input id="cameraInput" type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleCoverFile(event)" />
+      <input id="galleryInput" type="file" accept="image/*" style="display:none;" onchange="handleCoverFile(event)" />
+      <div style="margin-top:8px;">
+        <label for="imageUrl">ลิงก์รูปปก (เติมอัตโนมัติหลังอัปโหลด R2 หรือวาง URL เอง)</label>
+        <input id="imageUrl" type="url" placeholder="https://.../media/covers/..." oninput="syncPreviewFromInput()" />
+      </div>
+      <img id="imagePreview" class="photo-preview" alt="ตัวอย่างรูปปก" />
+      <div class="msg" id="uploadMsg"></div>
     </div>
 
     <div id="scannerBox">
@@ -245,7 +278,7 @@ const API_TOKEN_KEY = 'stockApiToken';
 
 let db, editId = null, legacyMktSku = '', itemCountCache = 0;
 let scanner = null, scanning = false, scanBusy = false;
-let saving = false;
+let saving = false, uploadingCover = false;
 let qtyChain = Promise.resolve();
 let lastDeleted = null;
 
@@ -261,6 +294,12 @@ function getApiToken() {
 }
 function setCloudMsg(t, isErr = false) {
   const el = document.getElementById('cloudMsg');
+  if (!el) return;
+  el.style.color = isErr ? '#fca5a5' : '#86efac';
+  el.textContent = t;
+}
+function setUploadMsg(t, isErr = false) {
+  const el = document.getElementById('uploadMsg');
   if (!el) return;
   el.style.color = isErr ? '#fca5a5' : '#86efac';
   el.textContent = t;
@@ -282,6 +321,120 @@ function saveCloudConfig() {
     localStorage.setItem(API_TOKEN_KEY, token);
   } catch (e) {}
   setCloudMsg(token ? 'บันทึก API URL และ API_TOKEN ในเครื่องแล้ว' : 'บันทึก API URL แล้ว (ยังไม่ได้กรอก API_TOKEN)', !token);
+}
+
+function extractImageUrl(x) {
+  const raw = (x && (x.imageUrl || x.image_url || x.image || x.coverUrl || x.cover_url || x.img || '')) || '';
+  const s = String(raw).trim();
+  if (/^(https?:\/\/|data:image\/)/i.test(s)) return s;
+  return '';
+}
+
+function setCoverPreview(src) {
+  const img = document.getElementById('imagePreview');
+  if (!img) return;
+  if (src && /^(https?:\/\/|blob:|data:image\/)/i.test(src)) {
+    img.src = src;
+    img.style.display = 'block';
+  } else {
+    img.removeAttribute('src');
+    img.style.display = 'none';
+  }
+}
+
+function syncPreviewFromInput() {
+  setCoverPreview(val('imageUrl'));
+}
+
+function clearCoverImage() {
+  document.getElementById('imageUrl').value = '';
+  setCoverPreview('');
+  setUploadMsg('ลบรูปในฟอร์มแล้ว (กดบันทึก/อัปเดตเพื่อยืนยัน)');
+}
+
+async function compressImageFile(file, maxEdge = 1000, quality = 0.78) {
+  if (typeof createImageBitmap === 'function') {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    if (bitmap.close) bitmap.close();
+    return new Promise((resolve, reject) => {
+      canvas.toBlob(b => b ? resolve(b) : reject(new Error('บีบอัดรูปไม่สำเร็จ')), 'image/jpeg', quality);
+    });
+  }
+  const dataUrl = await new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = () => reject(new Error('อ่านไฟล์รูปไม่ได้'));
+    r.readAsDataURL(file);
+  });
+  const img = await new Promise((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('โหลดรูปไม่สำเร็จ'));
+    el.src = dataUrl;
+  });
+  const scale = Math.min(1, maxEdge / Math.max(img.width, img.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(img.width * scale));
+  canvas.height = Math.max(1, Math.round(img.height * scale));
+  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(b => b ? resolve(b) : reject(new Error('บีบอัดรูปไม่สำเร็จ')), 'image/jpeg', quality);
+  });
+}
+
+async function handleCoverFile(e) {
+  const input = e.target;
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file || uploadingCover) return;
+
+  saveCloudConfig();
+  const token = getApiToken();
+  if (!token) {
+    setUploadMsg('กรอก API_TOKEN ในการ์ด Cloud Sync ก่อนอัปโหลดขึ้น R2', true);
+    return;
+  }
+
+  uploadingCover = true;
+  const tempUrl = URL.createObjectURL(file);
+  setCoverPreview(tempUrl);
+  setUploadMsg('กำลังย่อรูปและอัปโหลดขึ้น R2...');
+
+  try {
+    const blob = await compressImageFile(file);
+    const prefix = (val('sku') || 'cover').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'cover';
+    const form = new FormData();
+    form.append('file', blob, `${prefix}-${Date.now()}.jpg`);
+
+    const res = await fetch(`${getApiUrl()}/upload`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: form
+    });
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (err) { data = null; }
+    if (!res.ok || !data || !data.url) {
+      const errMsg = (data && data.error) || text || `HTTP ${res.status}`;
+      throw new Error(`${res.status}: ${errMsg}`);
+    }
+
+    document.getElementById('imageUrl').value = data.url;
+    setCoverPreview(data.url);
+    setUploadMsg('อัปโหลดขึ้น R2 สำเร็จ — กดบันทึกรายการแล้วส่งขึ้นคลาวด์');
+  } catch (err) {
+    setCoverPreview(val('imageUrl'));
+    setUploadMsg(`อัปโหลด R2 ไม่สำเร็จ → ${err && err.message ? err.message : 'ลองอีกครั้ง'}`, true);
+  } finally {
+    URL.revokeObjectURL(tempUrl);
+    uploadingCover = false;
+  }
 }
 
 async function apiFetch(path, options = {}) {
@@ -519,7 +672,7 @@ function updateBackupLabel() {
   el.style.color = '';
   el.style.fontWeight = '';
   if (dirty) {
-    el.textContent = `⚠️ มีการแก้สต๊อกหลัง Backup ล่าสุด${lastChange ? ` (${new Date(lastChange).toLocaleString('th-TH')})` : ''} • กดดาวน์โหลด Backup JSON • v6.1`;
+    el.textContent = `⚠️ มีการแก้สต๊อกหลัง Backup ล่าสุด${lastChange ? ` (${new Date(lastChange).toLocaleString('th-TH')})` : ''} • กดดาวน์โหลด Backup JSON • v6.1 + R2`;
     el.style.color = '#fbbf24';
     el.style.fontWeight = '700';
     return;
@@ -527,20 +680,20 @@ function updateBackupLabel() {
   if (last) {
     const days = Math.floor((Date.now() - Date.parse(last)) / 86400000);
     if (itemCountCache > 0 && days >= 7) {
-      el.textContent = `⚠️ Backup ล่าสุดเกิน ${days} วันแล้ว (${new Date(last).toLocaleString('th-TH')}) • กดดาวน์โหลด Backup JSON • v6.1`;
+      el.textContent = `⚠️ Backup ล่าสุดเกิน ${days} วันแล้ว (${new Date(last).toLocaleString('th-TH')}) • กดดาวน์โหลด Backup JSON • v6.1 + R2`;
       el.style.color = '#fbbf24';
       el.style.fontWeight = '700';
     } else {
-      el.textContent = `Backup ล่าสุด: ${new Date(last).toLocaleString('th-TH')} • v6.1`;
+      el.textContent = `Backup ล่าสุด: ${new Date(last).toLocaleString('th-TH')} • v6.1 + R2`;
     }
     return;
   }
   if (itemCountCache > 0) {
-    el.textContent = '⚠️ ยังไม่เคย Backup • กดดาวน์โหลด Backup JSON เพื่อเก็บลง Google Drive • v6.1';
+    el.textContent = '⚠️ ยังไม่เคย Backup • กดดาวน์โหลด Backup JSON เพื่อเก็บลง Google Drive • v6.1 + R2';
     el.style.color = '#fbbf24';
     el.style.fontWeight = '700';
   } else {
-    el.textContent = 'เก็บในเครื่อง (IndexedDB) • v6.1 • สแกน ISBN ได้';
+    el.textContent = 'เก็บในเครื่อง (IndexedDB) • v6.1 + R2 • สแกน ISBN ได้';
   }
 }
 
@@ -615,7 +768,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 async function saveItem() {
-  if (saving) return;
+  if (saving || uploadingCover) return;
   const sku = val('sku'), title = val('title'), isbn = cleanIsbn(val('isbn'));
   if (!sku || !title) { showMsg('กรอก SKU หลัก และ ชื่อเรื่อง ก่อนครับ'); return; }
   if (/^97[89]\d{10}$/.test(isbn) && !isValidIsbn13(isbn)) {
@@ -650,11 +803,13 @@ async function saveItem() {
     const old = editId ? all.find(x => x.id === editId) : null;
     const skuShopee = val('skuShopee'), skuLazada = val('skuLazada'), skuTiktok = val('skuTiktok');
     const combinedMktSku = [skuShopee, skuLazada, skuTiktok].filter(Boolean).join(' / ');
+    const imageUrl = val('imageUrl');
     const item = {
       id: editId || (crypto.randomUUID ? crypto.randomUUID() : `${nowMs}-${Math.random().toString(16).slice(2)}`),
       sku, isbn, title, vol: val('vol'), mode: val('mode'),
       pub: val('pub'), loc: val('loc'), qty: Math.max(0, Math.floor(num('qty'))),
       cover: Math.max(0, num('cover')), price: Math.max(0, num('price')), weight: Math.max(0, num('weight')),
+      imageUrl,
       skuShopee, skuLazada, skuTiktok,
       mktSku: combinedMktSku || legacyMktSku || '',
       shopee: document.getElementById('chShopee').checked,
@@ -683,7 +838,9 @@ async function saveItem() {
 function resetForm() {
   editId = null;
   legacyMktSku = '';
-  ['sku','isbn','title','vol','pub','loc','skuShopee','skuLazada','skuTiktok'].forEach(id => document.getElementById(id).value = '');
+  ['sku','isbn','title','vol','pub','loc','imageUrl','skuShopee','skuLazada','skuTiktok'].forEach(id => document.getElementById(id).value = '');
+  setCoverPreview('');
+  setUploadMsg('');
   document.getElementById('mode').value = 'แยกเล่ม';
   document.getElementById('qty').value = 1;
   document.getElementById('cover').value = 0;
@@ -699,6 +856,7 @@ async function editItem(id) {
   if (!x) return;
   editId = x.id;
   legacyMktSku = (!x.skuShopee && !x.skuLazada && !x.skuTiktok && x.mktSku) ? x.mktSku : '';
+  const imgUrl = extractImageUrl(x);
   document.getElementById('sku').value = x.sku;
   document.getElementById('isbn').value = x.isbn || '';
   document.getElementById('title').value = x.title;
@@ -706,6 +864,9 @@ async function editItem(id) {
   document.getElementById('mode').value = x.mode || 'แยกเล่ม';
   document.getElementById('pub').value = x.pub || '';
   document.getElementById('loc').value = x.loc || '';
+  document.getElementById('imageUrl').value = imgUrl;
+  setCoverPreview(imgUrl);
+  setUploadMsg(imgUrl ? 'มีรูปปกผูกอยู่แล้ว' : '');
   document.getElementById('qty').value = x.qty;
   document.getElementById('cover').value = x.cover || 0;
   document.getElementById('price').value = x.price || 0;
@@ -882,12 +1043,20 @@ async function render() {
   document.getElementById('sVal').textContent = all.reduce((a,b) => a + Number(b.qty||0)*Number(b.price||0), 0).toLocaleString();
   document.getElementById('resultInfo').textContent = q ? `พบ ${list.length} จาก ${all.length}` : `${all.length} รายการ`;
 
-  listEl.innerHTML = list.map(x => `
+  listEl.innerHTML = list.map(x => {
+    const imgSrc = extractImageUrl(x);
+    const thumbHtml = imgSrc
+      ? `<img class="thumb" src="${esc(imgSrc)}" alt="${esc(x.title)}" loading="lazy" onerror="this.outerHTML='<div class=&quot;thumb-empty&quot;>โหลดรูปไม่ได้</div>'" />`
+      : `<div class="thumb-empty">ไม่มีรูป</div>`;
+    return `
     <div class="item">
       <div class="top">
-        <div>
-          <div class="title">${esc(x.title)} ${x.vol ? '• ' + esc(x.vol) : ''}</div>
-          <div class="meta">SKU: ${esc(x.sku)}${x.isbn ? ' | ISBN: ' + esc(x.isbn) : ''} | ${esc(x.pub || '-')} | ชั้น: ${esc(x.loc || '-')} | ขาย: ฿${Number(x.price||0).toLocaleString()}</div>
+        <div class="item-main">
+          ${thumbHtml}
+          <div>
+            <div class="title">${esc(x.title)} ${x.vol ? '• ' + esc(x.vol) : ''}</div>
+            <div class="meta">SKU: ${esc(x.sku)}${x.isbn ? ' | ISBN: ' + esc(x.isbn) : ''} | ${esc(x.pub || '-')} | ชั้น: ${esc(x.loc || '-')} | ขาย: ฿${Number(x.price||0).toLocaleString()}</div>
+          </div>
         </div>
         <button class="del" type="button" data-act="del" data-id="${esc(x.id)}">ลบ</button>
       </div>
@@ -909,7 +1078,8 @@ async function render() {
         <button class="sec mini" type="button" data-act="edit" data-id="${esc(x.id)}">แก้ไข</button>
       </div>
     </div>
-  `).join('') || '<div class="card">ไม่พบรายการ</div>';
+  `;
+  }).join('') || '<div class="card">ไม่พบรายการ</div>';
 }
 
 async function exportJson() {
@@ -937,11 +1107,13 @@ function normalizeImported(it) {
   const title = String(it.title || '').trim();
   if (!sku || !title) return null;
   const ms = Number(it.updatedMs) || Date.parse(it.updatedAt || '') || 0;
+  const imageUrl = extractImageUrl(it);
   return {
     ...it,
     id: String(it.id),
     sku,
     title,
+    imageUrl,
     isbn: cleanIsbn(it.isbn),
     vol: String(it.vol || ''),
     mode: String(it.mode || 'แยกเล่ม'),
@@ -1008,6 +1180,7 @@ function planImport(currentRaw, importedRaw) {
     const skuOwner = currentSkuToId.get(normKey(it.sku));
     const isbnOwner = it.isbn ? currentIsbnToId.get(it.isbn) : null;
     if (existing) {
+      if (!it.imageUrl && extractImageUrl(existing)) it.imageUrl = extractImageUrl(existing);
       if (itemTime(it) > itemTime(existing)) {
         if (!it.deleted && ((skuOwner && skuOwner !== it.id) || (isbnOwner && isbnOwner !== it.id))) skippedDuplicate++;
         else { toPut.push(it); updated++; }
@@ -1073,7 +1246,7 @@ function csvCell(v) {
 
 async function exportCsv() {
   const items = sortItems(await getAll(), 'loc');
-  const headers = ['SKUหลัก','ชื่อสินค้า','ชื่อเรื่อง','เล่ม','รูปแบบ','สำนักพิมพ์','ISBN','พิกัดชั้นวาง','จำนวนคงเหลือ','ราคาปก','ราคาขาย','น้ำหนักกรัม','SKU Shopee','ลง Shopee','SKU Lazada','ลง Lazada','SKU TikTok','ลง TikTok','SKU Marketplaceเดิม','อัปเดตล่าสุด'];
+  const headers = ['SKUหลัก','ชื่อสินค้า','ชื่อเรื่อง','เล่ม','รูปแบบ','สำนักพิมพ์','ISBN','พิกัดชั้นวาง','จำนวนคงเหลือ','ราคาปก','ราคาขาย','น้ำหนักกรัม','ลิงก์รูป','SKU Shopee','ลง Shopee','SKU Lazada','ลง Lazada','SKU TikTok','ลง TikTok','SKU Marketplaceเดิม','อัปเดตล่าสุด'];
   const rows = [headers.map(csvCell).join(',')];
   for (const x of items) {
     const values = [
@@ -1089,6 +1262,7 @@ async function exportCsv() {
       Number(x.cover || 0),
       Number(x.price || 0),
       Number(x.weight || 0),
+      extractImageUrl(x),
       x.skuShopee || '',
       x.shopee ? 'ลงแล้ว' : 'ยังไม่ลง',
       x.skuLazada || '',
