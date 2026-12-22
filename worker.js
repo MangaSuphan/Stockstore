@@ -44,7 +44,7 @@ export default {
    }
    if (request.method==="DELETE" && url.pathname.startsWith("/images/")) {
      const key=decodeURIComponent(url.pathname.slice(8));
-     if (!key || key.includes("..")) return json({error:"Invalid image key"},400);
+     if (!key || key.includes("..")) return json({error:"Invalid image key"},400,request);
      await env["BOOK-IMAGES"].delete(key);
      return json({ok:true},200,request);
    }
@@ -65,7 +65,7 @@ export default {
      if (request.method==="DELETE" && url.pathname.startsWith("/items/")) {
        const id=decodeURIComponent(url.pathname.slice(7));
        await env.DB.prepare("DELETE FROM products WHERE id=?").bind(id).run();
-       return json({ok:true});
+       return json({ok:true},200,request);
      }
      return json({error:"Not found"},404,request);
    } catch(e) { return json({error:"Server error",detail:String(e)},500,request); }
