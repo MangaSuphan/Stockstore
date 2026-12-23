@@ -32,8 +32,7 @@ function json(data, status = 200, request = null) {
 }
 
 function getPublicBase(request) {
-  const url = new URL(request.url);
-  return `\( {url.protocol}// \){url.host}`;
+  return new URL(request.url).origin;
 }
 
 function requireAuth(request, env) {
@@ -122,7 +121,7 @@ export default {
       await env["BOOK-IMAGES"].put(key, body, {
         httpMetadata: { contentType: type, cacheControl: "public, max-age=86400" }
       });
-      const publicUrl = `\( {getPublicBase(request)}/images/ \){key}`;
+      const publicUrl = getPublicBase(request) + "/images/" + key;
       return json({ ok: true, key, url: publicUrl, size: body.byteLength }, 200, request);
     }
 
@@ -147,7 +146,7 @@ export default {
         await env["BOOK-IMAGES"].put(key, body, {
           httpMetadata: { contentType: type, cacheControl: "public, max-age=86400" }
         });
-        const publicUrl = `\( {getPublicBase(request)}/images/ \){key}`;
+        const publicUrl = getPublicBase(request) + "/images/" + key;
         return json({ ok: true, key, url: publicUrl, size: body.byteLength }, 200, request);
       } catch (e) {
         return json({ error: "Upload failed", detail: String(e) }, 500, request);
