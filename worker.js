@@ -1,6 +1,6 @@
 /**
  * MangaSuphan Stockstore Cloudflare Worker + D1 + R2 API
- * v2 — รองรับ batch items, /upload, และรูปอ่านได้โดยไม่ต้องใส่ token ใน <img>
+ * v2.1 — รองรับ batch items, /upload, และรูปอ่านได้โดยไม่ต้องใส่ token ใน <img>
  *
  * ต้องตั้งค่า:
  * - Worker secret: API_TOKEN
