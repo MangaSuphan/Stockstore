@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0f172a" />
-  <title>MangaSuphan Stock — มือหนึ่ง (v6.2 Cloud + R2)</title>
+  <title>MangaSuphan Stock — มือหนึ่ง (v6.3 Cloud + R2)</title>
   <style>
     :root {
       --bg:#0f172a; --card:#1e293b; --line:#334155; --txt:#f8fafc;
@@ -139,7 +139,7 @@
   <div class="head">
     <div>
       <h1>MangaSuphan Stock (มือหนึ่ง)</h1>
-      <div class="sub" id="backupInfo">เก็บในเครื่อง (IndexedDB) • v6.2 + R2 • สแกน ISBN ได้</div>
+      <div class="sub" id="backupInfo">เก็บในเครื่อง (IndexedDB) • v6.3 + R2 • สแกน ISBN ได้</div>
     </div>
     <div class="scale-box">
       <button class="sec mini" type="button" onclick="changeScale(-0.1)">A-</button>
@@ -672,7 +672,7 @@ function updateBackupLabel() {
   el.style.color = '';
   el.style.fontWeight = '';
   if (dirty) {
-    el.textContent = `⚠️ มีการแก้สต๊อกหลัง Backup ล่าสุด${lastChange ? ` (${new Date(lastChange).toLocaleString('th-TH')})` : ''} • กดดาวน์โหลด Backup JSON • v6.2 + R2`;
+    el.textContent = `⚠️ มีการแก้สต๊อกหลัง Backup ล่าสุด${lastChange ? ` (${new Date(lastChange).toLocaleString('th-TH')})` : ''} • กดดาวน์โหลด Backup JSON • v6.3 + R2`;
     el.style.color = '#fbbf24';
     el.style.fontWeight = '700';
     return;
@@ -680,20 +680,20 @@ function updateBackupLabel() {
   if (last) {
     const days = Math.floor((Date.now() - Date.parse(last)) / 86400000);
     if (itemCountCache > 0 && days >= 7) {
-      el.textContent = `⚠️ Backup ล่าสุดเกิน ${days} วันแล้ว (${new Date(last).toLocaleString('th-TH')}) • กดดาวน์โหลด Backup JSON • v6.2 + R2`;
+      el.textContent = `⚠️ Backup ล่าสุดเกิน ${days} วันแล้ว (${new Date(last).toLocaleString('th-TH')}) • กดดาวน์โหลด Backup JSON • v6.3 + R2`;
       el.style.color = '#fbbf24';
       el.style.fontWeight = '700';
     } else {
-      el.textContent = `Backup ล่าสุด: ${new Date(last).toLocaleString('th-TH')} • v6.2 + R2`;
+      el.textContent = `Backup ล่าสุด: ${new Date(last).toLocaleString('th-TH')} • v6.3 + R2`;
     }
     return;
   }
   if (itemCountCache > 0) {
-    el.textContent = '⚠️ ยังไม่เคย Backup • กดดาวน์โหลด Backup JSON เพื่อเก็บลง Google Drive • v6.2 + R2';
+    el.textContent = '⚠️ ยังไม่เคย Backup • กดดาวน์โหลด Backup JSON เพื่อเก็บลง Google Drive • v6.3 + R2';
     el.style.color = '#fbbf24';
     el.style.fontWeight = '700';
   } else {
-    el.textContent = 'เก็บในเครื่อง (IndexedDB) • v6.2 + R2 • สแกน ISBN ได้';
+    el.textContent = 'เก็บในเครื่อง (IndexedDB) • v6.3 + R2 • สแกน ISBN ได้';
   }
 }
 
@@ -1430,6 +1430,75 @@ if ('serviceWorker' in navigator) {
   };
   $('inStock').onchange = () => render();
   $('moreBtn').onclick = () => { limit += 100; render(); };
+  if (db) render();
+})();
+</script>
+<!-- PATCH v6.3 : ปุ่มเปลี่ยนรูป / ลบรูป ในรายการ -->
+<script>
+(() => {
+  const pick = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', hidden: true });
+  document.body.appendChild(pick);
+  let target = null, busy = false;
+  const find = async id => (await getAll()).find(i => i.id === id);
+
+  async function removeR2(url) {
+    const prefix = getApiUrl() + '/images/';
+    if (!url || !url.startsWith(prefix + 'covers/')) return;
+    if ((await getAll()).some(i => extractImageUrl(i) === url)) return; // ยังมีรายการอื่นใช้อยู่
+    try { await apiFetch('/images/' + url.slice(prefix.length), { method: 'DELETE' }); }
+    catch (e) { showMsg('เปลี่ยนในรายการแล้ว แต่ลบไฟล์เก่าใน R2 ไม่สำเร็จ'); }
+  }
+
+  async function setImage(id, url) {
+    const x = await find(id);
+    if (!x) return;
+    const old = extractImageUrl(x), now = Date.now();
+    await putItem({ ...x, imageUrl: url, updatedMs: now, updatedAt: new Date(now).toISOString() });
+    if (editId === id) { document.getElementById('imageUrl').value = url; setCoverPreview(url); }
+    markChanged();
+    showMsg(url ? 'เปลี่ยนรูปแล้ว กด "ส่งขึ้นคลาวด์" ด้วย' : 'ลบรูปแล้ว กด "ส่งขึ้นคลาวด์" ด้วย');
+    await removeR2(old);
+    await render();
+  }
+
+  pick.onchange = async () => {
+    const file = pick.files[0];
+    pick.value = '';
+    if (!file || busy) return;
+    if (!getApiToken()) { alert('กรอก API_TOKEN ก่อน'); return; }
+    busy = true;
+    try {
+      showMsg('กำลังอัปโหลดรูป...');
+      const form = new FormData();
+      form.append('file', await compressImageFile(file), 'cover.jpg');
+      const data = await apiFetch('/upload', { method: 'POST', body: form });
+      await setImage(target, data.url);
+      alert('เปลี่ยนรูปแล้ว อย่าลืมกดส่งขึ้นคลาวด์');
+    } catch (e) {
+      alert('อัปโหลดไม่สำเร็จ: ' + e.message);
+    } finally { busy = false; }
+  };
+
+  listEl.addEventListener('click', async e => {
+    const btn = e.target.closest('button[data-img]');
+    if (!btn) return;
+    const id = btn.dataset.id;
+    if (btn.dataset.img === 'change') { target = id; pick.click(); return; }
+    const x = await find(id);
+    if (x && confirm(`ลบรูปของ ${x.title} ใช่ไหม\nไฟล์รูปจะถูกลบถาวร`)) await setImage(id, '');
+  });
+
+  const baseRender = render;
+  render = async function () {
+    await baseRender();
+    listEl.querySelectorAll('button[data-act="edit"]').forEach(b => {
+      if (b.parentElement.querySelector('[data-img]')) return;
+      const id = esc(b.dataset.id);
+      b.insertAdjacentHTML('afterend',
+        `<button class="info mini" type="button" data-img="change" data-id="${id}">เปลี่ยนรูป</button>
+         <button class="sec mini" type="button" data-img="remove" data-id="${id}">ลบรูป</button>`);
+    });
+  };
   if (db) render();
 })();
 </script>
