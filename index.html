@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0f172a" />
-  <title>MangaSuphan Stock — มือหนึ่ง (v6.4 Cloud + R2)</title>
+  <title>MangaSuphan Stock — มือหนึ่ง (v6.5 Cloud + R2)</title>
   <style>
     :root {
       --bg:#0f172a; --card:#1e293b; --line:#334155; --txt:#f8fafc;
@@ -139,7 +139,7 @@
   <div class="head">
     <div>
       <h1>MangaSuphan Stock (มือหนึ่ง)</h1>
-      <div class="sub" id="backupInfo">เก็บในเครื่อง (IndexedDB) • v6.4 + R2 • สแกน ISBN ได้</div>
+      <div class="sub" id="backupInfo">เก็บในเครื่อง (IndexedDB) • v6.5 + R2 • สแกน ISBN ได้</div>
     </div>
     <div class="scale-box">
       <button class="sec mini" type="button" onclick="changeScale(-0.1)">A-</button>
@@ -672,7 +672,7 @@ function updateBackupLabel() {
   el.style.color = '';
   el.style.fontWeight = '';
   if (dirty) {
-    el.textContent = `⚠️ มีการแก้สต๊อกหลัง Backup ล่าสุด${lastChange ? ` (${new Date(lastChange).toLocaleString('th-TH')})` : ''} • กดดาวน์โหลด Backup JSON • v6.4 + R2`;
+    el.textContent = `⚠️ มีการแก้สต๊อกหลัง Backup ล่าสุด${lastChange ? ` (${new Date(lastChange).toLocaleString('th-TH')})` : ''} • กดดาวน์โหลด Backup JSON • v6.5 + R2`;
     el.style.color = '#fbbf24';
     el.style.fontWeight = '700';
     return;
@@ -680,20 +680,20 @@ function updateBackupLabel() {
   if (last) {
     const days = Math.floor((Date.now() - Date.parse(last)) / 86400000);
     if (itemCountCache > 0 && days >= 7) {
-      el.textContent = `⚠️ Backup ล่าสุดเกิน ${days} วันแล้ว (${new Date(last).toLocaleString('th-TH')}) • กดดาวน์โหลด Backup JSON • v6.4 + R2`;
+      el.textContent = `⚠️ Backup ล่าสุดเกิน ${days} วันแล้ว (${new Date(last).toLocaleString('th-TH')}) • กดดาวน์โหลด Backup JSON • v6.5 + R2`;
       el.style.color = '#fbbf24';
       el.style.fontWeight = '700';
     } else {
-      el.textContent = `Backup ล่าสุด: ${new Date(last).toLocaleString('th-TH')} • v6.4 + R2`;
+      el.textContent = `Backup ล่าสุด: ${new Date(last).toLocaleString('th-TH')} • v6.5 + R2`;
     }
     return;
   }
   if (itemCountCache > 0) {
-    el.textContent = '⚠️ ยังไม่เคย Backup • กดดาวน์โหลด Backup JSON เพื่อเก็บลง Google Drive • v6.4 + R2';
+    el.textContent = '⚠️ ยังไม่เคย Backup • กดดาวน์โหลด Backup JSON เพื่อเก็บลง Google Drive • v6.5 + R2';
     el.style.color = '#fbbf24';
     el.style.fontWeight = '700';
   } else {
-    el.textContent = 'เก็บในเครื่อง (IndexedDB) • v6.4 + R2 • สแกน ISBN ได้';
+    el.textContent = 'เก็บในเครื่อง (IndexedDB) • v6.5 + R2 • สแกน ISBN ได้';
   }
 }
 
@@ -1569,6 +1569,56 @@ if ('serviceWorker' in navigator) {
     $('titleCode').value = x.titleCode || '';
   };
   resetForm = function () { baseReset(); clearTimeout(timer); run++; last = ''; $('kind').value = 'MG'; $('titleCode').value = ''; };
+})();
+</script>
+<!-- PATCH v6.5 : เก็บรูป Shopee เข้า R2 -->
+<script>
+(() => {
+  document.getElementById('cloudMsg').insertAdjacentHTML('beforebegin',
+    `<div class="row"><button id="mig5" class="info mini" type="button">เก็บรูปเข้าร้าน (ลอง 5)</button>
+     <button id="migAll" class="mini" type="button">เก็บรูปทั้งหมด</button>
+     <button id="migStop" class="sec mini" type="button">หยุด</button></div><div class="msg" id="migMsg"></div>`);
+  const $ = id => document.getElementById(id);
+  const isShopee = x => extractImageUrl(x).startsWith('https://cf.shopee.co.th/file/');
+  let running = false, stop = false;
+
+  async function migrate(max) {
+    if (running) return;
+    saveCloudConfig();
+    if (!getApiToken()) { $('migMsg').textContent = 'กรอก API_TOKEN ก่อน'; return; }
+    running = true; stop = false;
+    let ok = 0, fail = 0, streak = 0, error = '', lock;
+    try { lock = await navigator.wakeLock.request('screen'); } catch (e) {}
+    const list = (await getAll()).filter(isShopee).slice(0, max);
+    for (const item of list) {
+      if (stop || streak >= 5) break;
+      try {
+        const src = extractImageUrl(item);
+        const res = await fetch(`${getApiUrl()}/proxy?url=${encodeURIComponent(src)}`, { headers: { Authorization: `Bearer ${getApiToken()}` } });
+        if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+        const form = new FormData();
+        form.append('file', await compressImageFile(await res.blob()), 'cover.jpg');
+        const data = await apiFetch('/upload', { method: 'POST', body: form });
+        const x = (await getAll()).find(i => i.id === item.id);
+        if (x && extractImageUrl(x) === src) {
+          const now = Date.now();
+          await putItem({ ...x, imageUrl: data.url, shopeeImageUrl: src, updatedMs: now, updatedAt: new Date(now).toISOString() });
+          if (editId === x.id) { $('imageUrl').value = data.url; setCoverPreview(data.url); }
+        }
+        ok++; streak = 0;
+      } catch (e) { fail++; streak++; error = e.message; }
+      $('migMsg').textContent = `สำเร็จ ${ok} / ไม่สำเร็จ ${fail} จาก ${list.length}`;
+    }
+    const left = (await getAll()).filter(isShopee).length;
+    $('migMsg').textContent = `จบรอบ: สำเร็จ ${ok} ไม่สำเร็จ ${fail} เหลือ ${left} รูป${error ? ' | ' + error.slice(0, 120) : ''}`;
+    try { if (lock) await lock.release(); } catch (e) {}
+    running = false;
+    if (ok) markChanged();
+    await render();
+  }
+  $('mig5').onclick = () => migrate(5);
+  $('migAll').onclick = () => migrate(Infinity);
+  $('migStop').onclick = () => { stop = true; };
 })();
 </script>
 </body>
