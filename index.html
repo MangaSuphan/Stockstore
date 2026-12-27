@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0f172a" />
-  <title>MangaSuphan Stock — มือหนึ่ง (v6.3 Cloud + R2)</title>
+  <title>MangaSuphan Stock — มือหนึ่ง (v6.4 Cloud + R2)</title>
   <style>
     :root {
       --bg:#0f172a; --card:#1e293b; --line:#334155; --txt:#f8fafc;
@@ -139,7 +139,7 @@
   <div class="head">
     <div>
       <h1>MangaSuphan Stock (มือหนึ่ง)</h1>
-      <div class="sub" id="backupInfo">เก็บในเครื่อง (IndexedDB) • v6.3 + R2 • สแกน ISBN ได้</div>
+      <div class="sub" id="backupInfo">เก็บในเครื่อง (IndexedDB) • v6.4 + R2 • สแกน ISBN ได้</div>
     </div>
     <div class="scale-box">
       <button class="sec mini" type="button" onclick="changeScale(-0.1)">A-</button>
@@ -672,7 +672,7 @@ function updateBackupLabel() {
   el.style.color = '';
   el.style.fontWeight = '';
   if (dirty) {
-    el.textContent = `⚠️ มีการแก้สต๊อกหลัง Backup ล่าสุด${lastChange ? ` (${new Date(lastChange).toLocaleString('th-TH')})` : ''} • กดดาวน์โหลด Backup JSON • v6.3 + R2`;
+    el.textContent = `⚠️ มีการแก้สต๊อกหลัง Backup ล่าสุด${lastChange ? ` (${new Date(lastChange).toLocaleString('th-TH')})` : ''} • กดดาวน์โหลด Backup JSON • v6.4 + R2`;
     el.style.color = '#fbbf24';
     el.style.fontWeight = '700';
     return;
@@ -680,20 +680,20 @@ function updateBackupLabel() {
   if (last) {
     const days = Math.floor((Date.now() - Date.parse(last)) / 86400000);
     if (itemCountCache > 0 && days >= 7) {
-      el.textContent = `⚠️ Backup ล่าสุดเกิน ${days} วันแล้ว (${new Date(last).toLocaleString('th-TH')}) • กดดาวน์โหลด Backup JSON • v6.3 + R2`;
+      el.textContent = `⚠️ Backup ล่าสุดเกิน ${days} วันแล้ว (${new Date(last).toLocaleString('th-TH')}) • กดดาวน์โหลด Backup JSON • v6.4 + R2`;
       el.style.color = '#fbbf24';
       el.style.fontWeight = '700';
     } else {
-      el.textContent = `Backup ล่าสุด: ${new Date(last).toLocaleString('th-TH')} • v6.3 + R2`;
+      el.textContent = `Backup ล่าสุด: ${new Date(last).toLocaleString('th-TH')} • v6.4 + R2`;
     }
     return;
   }
   if (itemCountCache > 0) {
-    el.textContent = '⚠️ ยังไม่เคย Backup • กดดาวน์โหลด Backup JSON เพื่อเก็บลง Google Drive • v6.3 + R2';
+    el.textContent = '⚠️ ยังไม่เคย Backup • กดดาวน์โหลด Backup JSON เพื่อเก็บลง Google Drive • v6.4 + R2';
     el.style.color = '#fbbf24';
     el.style.fontWeight = '700';
   } else {
-    el.textContent = 'เก็บในเครื่อง (IndexedDB) • v6.3 + R2 • สแกน ISBN ได้';
+    el.textContent = 'เก็บในเครื่อง (IndexedDB) • v6.4 + R2 • สแกน ISBN ได้';
   }
 }
 
@@ -1500,6 +1500,75 @@ if ('serviceWorker' in navigator) {
     });
   };
   if (db) render();
+})();
+</script>
+<!-- PATCH v6.4 : สร้าง SKU อัตโนมัติ -->
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  document.querySelector('.grid').insertAdjacentHTML('afterbegin',
+    `<div><label>ประเภท</label><select id="kind"><option value="MG">มังงะ (MG)</option><option value="LN">ไลท์โนเวล (LN)</option></select></div>
+     <div><label>รหัสเรื่อง (เช่น CONAN)</label><input id="titleCode" placeholder="เว้นไว้ = ตั้งให้" autocomplete="off"></div>`);
+  $('sku').insertAdjacentHTML('afterend', '<button id="genBtn" class="sec mini" type="button" style="margin-top:6px">สร้าง SKU ใหม่</button>');
+
+  const PUB = [[/siam\s*inter|สยามอินเตอร์/i,'SIC'],[/vibulkij|วิบูลย์กิจ|^vbk$/i,'VBK'],[/luck\s*pim|รักพิมพ์|^lp$/i,'LP'],
+    [/first\s*page|^fp$/i,'FP'],[/^ned/i,'NED'],[/phoenix|ฟีนิกซ์|^ph$/i,'PH'],[/dexpress|เด็กซ์|^dex$/i,'DEX'],[/animag|^an$/i,'AN'],[/zenshu|^zen$/i,'ZEN']];
+  const pubCode = p => (PUB.find(([r]) => r.test(p)) || [])[1] || p.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3) || 'XXX';
+  const series = t => String(t || '').replace(/\u200b/g, '').replace(/\([^)]*\)|\[[^\]]*\]|ผลงานของ.*$|หนังสือการ์ตูน.*$|มือสอง.*$|มือหนึ่ง.*$/g, ' ')
+    .split(/เล่ม|\bvol\b|\d+\s*[-–~]\s*\d+|\d+\s*จบ|ครบ|ยกชุด|\+/i)[0].toLowerCase().replace(/[^a-z0-9ก-๙]/g, '');
+  const clean = s => s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 14);
+  const volCode = v => (v.match(/\d+/g) || ['0']).slice(0, 2).map(n => n.padStart(2, '0')).join('-');
+  let last = '', timer, run = 0;
+
+  async function makeSku() {
+    const title = val('title'), mine = ++run;
+    if (!title) return '';
+    const all = await getAll(), key = series(title);
+    let code = clean(val('titleCode'));
+    if (!code) {
+      const same = all.filter(x => x.id !== editId && series(x.title) === key);
+      const old = same.find(x => x.titleCode) || same.find(x => /^[A-Z]+-(MG|LN)-/.test(x.sku));
+      code = old ? (old.titleCode || old.sku.split('-')[2]) : clean(title.replace(/vol\.?\s*\d+|box\s*set|box/gi, ''));
+      if ((code.match(/[A-Z]/g) || []).length < 3) {
+        const max = all.reduce((m, x) => Math.max(m, Number((String(x.sku).match(/-T(\d{4})(-|$)/) || [])[1] || 0)), 0);
+        code = 'T' + String(max + 1).padStart(4, '0');
+      }
+    }
+    const vol = val('vol') || (title.match(/เล่ม(?:ที่)?\s*(\d+(?:\s*-\s*\d+)?)/) || [])[1] || '';
+    const base = `${pubCode(val('pub'))}-${$('kind').value}-${code}-${volCode(vol)}`;
+    const used = new Set(all.filter(x => x.id !== editId).map(x => normKey(x.sku)));
+    let sku = base;
+    for (let n = 2; used.has(normKey(sku)); n++) sku = `${base}-${n}`;
+    return mine === run ? sku : null;
+  }
+
+  const auto = () => !editId && (val('sku') === '' || val('sku') === last);
+  async function fill(force) {
+    if (!force && !auto()) return false;
+    const sku = await makeSku();
+    if (sku === null || sku === val('sku')) return false;
+    $('sku').value = last = sku;
+    return true;
+  }
+  ['title','pub','vol','titleCode','kind'].forEach(id => $(id).addEventListener('input', () => {
+    if (id === 'title' && /นิยาย|ไลท์\s*โนเวล|light\s*novel/i.test(val('title'))) $('kind').value = 'LN';
+    clearTimeout(timer); timer = setTimeout(() => fill(false), 400);
+  }));
+  $('genBtn').onclick = () => val('title') ? fill(true) : showMsg('กรอกชื่อเรื่องก่อน');
+
+  const baseSave = saveItem, basePut = putItem, baseEdit = editItem, baseReset = resetForm;
+  saveItem = async function () {
+    if (auto() && await fill(false)) { showMsg(`SKU คือ ${val('sku')} ตรวจแล้วกดบันทึกอีกครั้ง`); return; }
+    await baseSave();
+  };
+  putItem = item => basePut(saving ? { ...item, kind: $('kind').value, titleCode: clean(val('titleCode')) } : item);
+  editItem = async function (id) {
+    await baseEdit(id);
+    const x = (await getAll()).find(i => i.id === id) || {};
+    $('kind').value = x.kind || (/-LN-/.test(x.sku) ? 'LN' : 'MG');
+    $('titleCode').value = x.titleCode || '';
+  };
+  resetForm = function () { baseReset(); clearTimeout(timer); run++; last = ''; $('kind').value = 'MG'; $('titleCode').value = ''; };
 })();
 </script>
 </body>
