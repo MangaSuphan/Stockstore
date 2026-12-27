@@ -35,7 +35,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { headers: corsHeaders(request) });
     const url = new URL(request.url);
     const path = url.pathname;
-    if (path === "/health") return json({ ok: true, service: "Stockstore D1 + R2 API", version: 3 }, 200, request);
+    if (path === "/health") return json({ ok: true, service: "Stockstore D1 + R2 API", version: 4 }, 200, request);
 
     try {
       // รูปปก: อ่านได้โดยไม่ต้องใช้ token (เฉพาะโฟลเดอร์ covers/)
@@ -55,6 +55,17 @@ export default {
       // ตั้งแต่ตรงนี้ลงไปต้องใช้ token
       if (!env.API_TOKEN || request.headers.get("Authorization") !== "Bearer " + env.API_TOKEN)
         return json({ error: "Unauthorized" }, 401, request);
+
+      // ดึงรูปจาก Shopee ให้แอพนำไปย่อ (เฉพาะโดเมนนี้ และต้องใช้ token)
+      if (request.method === "GET" && path === "/proxy") {
+        const src = new URL(url.searchParams.get("url") || "https://invalid.invalid");
+        if (src.protocol !== "https:" || src.hostname !== "cf.shopee.co.th" || !src.pathname.startsWith("/file/"))
+          return json({ error: "URL not allowed" }, 400, request);
+        const up = await fetch(src);
+        const type = up.headers.get("content-type") || "";
+        if (!up.ok || !type.startsWith("image/")) return json({ error: "Shopee " + up.status + " " + type }, 502, request);
+        return new Response(up.body, { headers: { "content-type": type, ...corsHeaders(request) } });
+      }
 
       if (request.method === "POST" && path === "/upload") {
         const file = (await request.formData()).get("file");
