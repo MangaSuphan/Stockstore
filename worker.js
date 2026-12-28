@@ -35,7 +35,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { headers: corsHeaders(request) });
     const url = new URL(request.url);
     const path = url.pathname;
-    if (path === "/health") return json({ ok: true, service: "Stockstore D1 + R2 API", version: 4 }, 200, request);
+    if (path === "/health") return json({ ok: true, service: "Stockstore D1 + R2 API", version: 5 }, 200, request);
 
     try {
       // รูปปก: อ่านได้โดยไม่ต้องใช้ token (เฉพาะโฟลเดอร์ covers/)
@@ -89,6 +89,40 @@ export default {
         return json({ ok: true }, 200, request);
       }
 
+      if (path === "/sales" || path === "/sales/void") {
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS sales(id TEXT PRIMARY KEY, created_at TEXT NOT NULL, data TEXT NOT NULL, voided INTEGER NOT NULL DEFAULT 0)").run();
+        if (request.method === "GET") {
+          const { results } = await env.DB.prepare("SELECT data, voided FROM sales ORDER BY created_at DESC LIMIT 200").all();
+          return json({ sales: results.map((r) => ({ ...JSON.parse(r.data), voided: !!r.voided })) }, 200, request);
+        }
+        if (request.method === "POST") {
+          const b = await request.json();
+          const isVoid = path === "/sales/void";
+          const row = isVoid ? await env.DB.prepare("SELECT data, voided FROM sales WHERE id=?").bind(String(b.id)).first() : null;
+          if (isVoid && !row) return json({ error: "ไม่พบบิล" }, 404, request);
+          const bill = isVoid ? JSON.parse(row.data) : b;
+          if (!bill.id || !Array.isArray(bill.lines) || !bill.lines.length || bill.lines.length > 40 ||
+              bill.lines.some((l) => !l.id || !(Number.isInteger(l.qty) && l.qty > 0)))
+            return json({ error: "Invalid bill" }, 400, request);
+          const now = new Date();
+          // ตัด/คืนสต๊อกเฉพาะเมื่อบิลยังไม่เคยทำรายการนี้ (ส่งซ้ำไม่ตัดซ้ำ)
+          const guard = isVoid ? "EXISTS(SELECT 1 FROM sales WHERE id=?5 AND voided=0)" : "NOT EXISTS(SELECT 1 FROM sales WHERE id=?5)";
+          const statements = bill.lines.map((l) => env.DB.prepare(
+            `UPDATE products SET data=json_set(data,
+               '$.qty', COALESCE(json_extract(data,'$.qty'),0) - ?1,
+               '$.price', CASE WHEN COALESCE(json_extract(data,'$.price'),0)=0 THEN ?2 ELSE json_extract(data,'$.price') END,
+               '$.posRev', COALESCE(json_extract(data,'$.posRev'),0) + 1,
+               '$.updatedMs', ?3, '$.updatedAt', ?4), updated_at=?4
+             WHERE id=?6 AND ${guard}`
+          ).bind(isVoid ? -l.qty : l.qty, Number(l.price) || 0, now.getTime(), now.toISOString(), String(bill.id), String(l.id)));
+          statements.push(isVoid
+            ? env.DB.prepare("UPDATE sales SET voided=1 WHERE id=?").bind(String(bill.id))
+            : env.DB.prepare("INSERT OR IGNORE INTO sales(id,created_at,data) VALUES(?,?,?)").bind(String(bill.id), String(bill.createdAt || now.toISOString()), JSON.stringify(bill)));
+          await env.DB.batch(statements);
+          return json({ ok: true }, 200, request);
+        }
+      }
+
       if (request.method === "GET" && path === "/items") {
         // ให้ D1 เติมลิงก์รูปของรายการเก่า แล้วต่อข้อความ JSON ตรง ๆ เพื่อประหยัด CPU
         const { results } = await env.DB.prepare(
@@ -119,7 +153,8 @@ export default {
           FROM json_each(?1) WHERE true
           ON CONFLICT(id) DO UPDATE SET
             sku=excluded.sku, title=excluded.title,
-            data=json_patch(products.data, excluded.data), updated_at=excluded.updated_at
+            data=json_patch(products.data, CASE WHEN COALESCE(json_extract(excluded.data,'$.posRev'),0) < COALESCE(json_extract(products.data,'$.posRev'),0)
+              THEN json_remove(excluded.data,'$.qty','$.price','$.posRev') ELSE excluded.data END), updated_at=excluded.updated_at
           WHERE excluded.updated_at > products.updated_at`;
         let written = 0;
         for (let n = 0; n < items.length; n += 500) {
