@@ -4,7 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0f172a" />
-  <title>MangaSuphan Stock — มือหนึ่ง (v6.5 Cloud + R2)</title>
+  <title>MangaSuphan Stock — มือหนึ่ง (v6.6 Cloud + R2)</title>
+  <link rel="manifest" href="app.webmanifest" />
+  <link rel="icon" type="image/png" href="stockstore-icon-512.png" />
+  <link rel="apple-touch-icon" href="stockstore-icon-512.png" />
   <style>
     :root {
       --bg:#0f172a; --card:#1e293b; --line:#334155; --txt:#f8fafc;
@@ -139,7 +142,7 @@
   <div class="head">
     <div>
       <h1>MangaSuphan Stock (มือหนึ่ง)</h1>
-      <div class="sub" id="backupInfo">เก็บในเครื่อง (IndexedDB) • v6.5 + R2 • สแกน ISBN ได้</div>
+      <div class="sub" id="backupInfo">เก็บในเครื่อง (IndexedDB) • v6.6 + R2 • สแกน ISBN ได้</div>
     </div>
     <div class="scale-box">
       <button class="sec mini" type="button" onclick="changeScale(-0.1)">A-</button>
@@ -672,7 +675,7 @@ function updateBackupLabel() {
   el.style.color = '';
   el.style.fontWeight = '';
   if (dirty) {
-    el.textContent = `⚠️ มีการแก้สต๊อกหลัง Backup ล่าสุด${lastChange ? ` (${new Date(lastChange).toLocaleString('th-TH')})` : ''} • กดดาวน์โหลด Backup JSON • v6.5 + R2`;
+    el.textContent = `⚠️ มีการแก้สต๊อกหลัง Backup ล่าสุด${lastChange ? ` (${new Date(lastChange).toLocaleString('th-TH')})` : ''} • กดดาวน์โหลด Backup JSON • v6.6 + R2`;
     el.style.color = '#fbbf24';
     el.style.fontWeight = '700';
     return;
@@ -680,20 +683,20 @@ function updateBackupLabel() {
   if (last) {
     const days = Math.floor((Date.now() - Date.parse(last)) / 86400000);
     if (itemCountCache > 0 && days >= 7) {
-      el.textContent = `⚠️ Backup ล่าสุดเกิน ${days} วันแล้ว (${new Date(last).toLocaleString('th-TH')}) • กดดาวน์โหลด Backup JSON • v6.5 + R2`;
+      el.textContent = `⚠️ Backup ล่าสุดเกิน ${days} วันแล้ว (${new Date(last).toLocaleString('th-TH')}) • กดดาวน์โหลด Backup JSON • v6.6 + R2`;
       el.style.color = '#fbbf24';
       el.style.fontWeight = '700';
     } else {
-      el.textContent = `Backup ล่าสุด: ${new Date(last).toLocaleString('th-TH')} • v6.5 + R2`;
+      el.textContent = `Backup ล่าสุด: ${new Date(last).toLocaleString('th-TH')} • v6.6 + R2`;
     }
     return;
   }
   if (itemCountCache > 0) {
-    el.textContent = '⚠️ ยังไม่เคย Backup • กดดาวน์โหลด Backup JSON เพื่อเก็บลง Google Drive • v6.5 + R2';
+    el.textContent = '⚠️ ยังไม่เคย Backup • กดดาวน์โหลด Backup JSON เพื่อเก็บลง Google Drive • v6.6 + R2';
     el.style.color = '#fbbf24';
     el.style.fontWeight = '700';
   } else {
-    el.textContent = 'เก็บในเครื่อง (IndexedDB) • v6.5 + R2 • สแกน ISBN ได้';
+    el.textContent = 'เก็บในเครื่อง (IndexedDB) • v6.6 + R2 • สแกน ISBN ได้';
   }
 }
 
